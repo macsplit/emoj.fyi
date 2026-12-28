@@ -160,7 +160,21 @@ const rising = (r, n, more) => `<g class="rise" ${more}>${times(n, () => { const
 const AUTUMN = ['#d9622b', '#e8963a', '#b8442c', '#e3b23c'], PINK = ['#f7b6cd', '#fbd3e0', '#f29bbb'];
 const archWindow = (x, y, dark) => path(`M${x} ${y}v-20a8 8 0 0 1 16 0v20Z`, dark ? '#ffd983' : '#4d5566');
 
+// Loose things blown across the scene, drawn twice, one screen apart, like the rain.
+const blown = (r, n, colours) => `<g class="gust">${times(n, (i) => { const x = r(0, 800), y = r(120, 580), s = r(4, 9), a = r(-30, 30), c = colours[i % colours.length]; return petal(x, y, s, a, c) + petal(x - 800, y, s, a, c); })}</g>`;
+
 const ENVIRONMENTS = {
+  cloud: { sky: ['#8ea6b6', '#d3dde2'],
+    back: () => '<g class="drift">' + cloud(-60, 75, 1.5, '#c3cdd4') + cloud(230, 50, 1.6, '#d2dadf') + cloud(700, 60, 1.5, '#c3cdd4') + '</g><g class="drift2">' + cloud(70, 165, 1.3, '#eef2f4') + cloud(390, 135, 1.4, '#e4eaed') + cloud(660, 190, 1.1, '#f3f6f7') + '</g>' + hill(HORIZON - 10, 60, '#86ab74'),
+    ground: () => hill(HORIZON + 30, 24, '#6c945a') },
+  wind: { sky: ['#7dbbe0', '#e6f1f2'],
+    back: () => '<g class="drift2">' + cloud(80, 95, 0.9, '#ffffff') + cloud(520, 70, 0.8, '#ffffff') + '</g>' + hill(HORIZON - 15, 70, '#9cc873') + [[70, 0.9, '#6fa352'], [215, 1.2, '#5f9447'], [610, 1.25, '#5f9447'], [745, 1, '#6fa352']].map(([x, s, c]) => `<g transform="translate(${x} ${HORIZON + 25}) skewX(-16)">${leafy(0, 0, s, c)}</g>`).join(''),
+    ground: (r) => hill(HORIZON + 30, 20, '#7fb457') + times(34, () => { const x = r(0, 800), y = r(490, 592); return path(`M${x} ${y}q4 -14 22 -17q-11 7 -14 17Z`, '#649a42'); }),
+    front: (r) => '<g class="breeze" fill="none" stroke="#ffffff" stroke-width="6" stroke-linecap="round" opacity=".75"><path d="M40 205H265q42 0 42 -32t-32 -30q-24 0 -24 21"/><path d="M390 300H640q40 0 40 30t-30 28q-22 0 -22 -19"/><path d="M95 372H240M470 215H590M120 250H190"/></g>' + blown(r, 20, ['#7fae4e', '#c9a03f', '#a8bf57']) },
+  tornado: { sky: ['#46524e', '#b3ae8c'],
+    back: () => cloud(-20, 60, 1.6, '#4a5452') + cloud(420, 50, 1.7, '#515b58') + cloud(660, 80, 1.5, '#4a5452') + hill(HORIZON - 10, 45, '#7c8257') +
+      '<ellipse cx="205" cy="432" rx="95" ry="20" fill="#8d8468" opacity=".8"/>' + times(17, (i) => { const k = 1 - i / 17; return `<ellipse class="twirl" style="animation-delay:${(-i * 0.17).toFixed(2)}s" cx="${(190 + 16 * Math.sin(i / 2.6)).toFixed(1)}" cy="${70 + i * 22}" rx="${(14 + 150 * k ** 1.5).toFixed(1)}" ry="${(8 + 20 * k).toFixed(1)}" fill="${['#6b726f', '#7d8480', '#5d6562'][i % 3]}"/>`; }) + cloud(110, 50, 1.6, '#515b58'),
+    ground: () => hill(HORIZON + 25, 18, '#6b7049'), front: (r) => blown(r, 34, ['#5e5238', '#7c6c48', '#8a8f5a']) },
   autumn: { sky: ['#8fc3dc', '#fbe9cf'], back: (r) => hill(HORIZON - 20, 60, '#d2a45c') + groves(r, ['#e3b06a', '#dc9a63'], AUTUMN),
     ground: (r) => hill(HORIZON + 30, 18, '#a87b3e') + litter(r, 45, AUTUMN), front: (r) => falling(r, 26, AUTUMN) },
   blossom: { sky: ['#a4d6f0', '#fdeaf1'], back: (r) => hill(HORIZON - 20, 60, '#b4d99a') + groves(r, ['#f9d5e1', '#f6c6d6'], PINK),
@@ -173,7 +187,7 @@ const ENVIRONMENTS = {
     back: () => `<g fill="#ffffff" opacity=".1">${path('M120 0H220L60 600H-120Z', '#ffffff')}${path('M360 0H430L370 600H210Z', '#ffffff')}${path('M600 0H720L760 600H560Z', '#ffffff')}</g>` + hill(HORIZON - 10, 70, '#1f7399'),
     ground: (r) => hill(HORIZON + 45, 22, '#d9c48f') + [[60, 1.2], [135, 0.8], [735, 1.3], [668, 0.7]].map(([x, s]) => [0, 24, 48].map((d, i) => `<path d="M${x + d * s} 530q${-22 * s} ${-35 * s} 0 ${-70 * s}t0 ${-60 * s - i * 14}" fill="none" stroke="${['#2f8f5b', '#3fa86c', '#27794d'][i]}" stroke-width="${11 * s}" stroke-linecap="round"/>`).join('')).join('') + times(12, () => `<ellipse cx="${r(0, 800)}" cy="${r(500, 590)}" rx="${r(5, 13)}" ry="${r(3, 6)}" fill="#bfa873"/>`),
     front: (r) => rising(r, 30, 'fill="#ffffff" fill-opacity=".2" stroke="#ffffff" stroke-width="2" opacity=".7"') },
-  space: { sky: ['#070b22', '#23235a'], back: (r) => stars(r) + stars(r) + circle(180, 150, 72, '#e0a36a') + path('M112 128Q180 150 248 128L251 146Q180 170 109 146Z', '#c98550') + '<path d="M113 176C40 205 40 215 90 205C160 190 290 140 312 112C322 98 290 102 246 122" fill="none" stroke="#f0d5a8" stroke-width="11" stroke-linecap="round"/>' + circle(480, 90, 20, '#7fb4d8'),
+  space: { sky: ['#070b22', '#23235a'], airless: true, back: (r) => stars(r) + stars(r) + circle(180, 150, 72, '#e0a36a') + path('M112 128Q180 150 248 128L251 146Q180 170 109 146Z', '#c98550') + '<path d="M113 176C40 205 40 215 90 205C160 190 290 140 312 112C322 98 290 102 246 122" fill="none" stroke="#f0d5a8" stroke-width="11" stroke-linecap="round"/>' + circle(480, 90, 20, '#7fb4d8'),
     ground: () => hill(HORIZON + 20, 26, '#a5a8b5') + [[120, 510, 62], [300, 575, 48], [690, 500, 55], [610, 578, 38]].map(([x, y, w]) => `<ellipse cx="${x}" cy="${y}" rx="${w}" ry="${w / 4}" fill="#868a9a"/><ellipse cx="${x}" cy="${y + 4}" rx="${w * 0.85}" ry="${w / 5.5}" fill="#959aa9"/>`).join('') },
   castle: { sky: ['#7cc0ea', '#e6f3f5'], back: () => cloud(40, 90, 0.8, '#ffffff') + hill(HORIZON - 25, 50, '#93c47d') + CASTLE.map(([x, w, h, roof]) => {
       const top = 430 - h;
@@ -222,8 +236,10 @@ const TOWERS = [[0, 90, 230, '#77889a'], [82, 110, 330, '#5f7286'], [190, 80, 19
 // aside: how far the light source moves to make room for a speech bubble.
 const LIGHTS = {
   day: { sky: 0, tint: null },
+  sun: { sky: 0.5, to: ['#45aef0', '#e8f7fd'], daylight: true, tint: [1.08, 1.04, 0.93],
+    celestial: () => circle(640, 120, 150, '#fff3b0', 'opacity=".28"') + circle(640, 120, 105, '#ffe98a', 'opacity=".4"') + `<g class="spin" stroke="#ffd23f" stroke-width="9" stroke-linecap="round">${times(12, (i) => `<path d="M640 ${i % 2 ? 44 : 34}V52" transform="rotate(${i * 30} 640 120)"/>`)}</g>` + circle(640, 120, 56, '#ffd23f') + circle(640, 120, 46, '#ffe066') },
   night: { sky: 0.82, to: ['#0b1437', '#2c3f78'], dark: true, tint: [0.42, 0.5, 0.82],
-    celestial: (r) => stars(r) + '<circle cx="650" cy="115" r="95" fill="#fff6d0" opacity=".12"/>' + path('M668 66A50 50 0 1 0 698 145A42 42 0 1 1 668 66Z', '#fff1b8') },
+    celestial: (r) => stars(r) + path('M668 66A50 50 0 1 0 698 145A42 42 0 1 1 668 66Z', '#fff1b8') },
   sunrise: { sky: 0.75, to: ['#6a5a9c', '#ffb36b'], tint: [1.04, 0.82, 0.72],
     celestial: () => circle(210, 365, 150, '#ffd27a', 'opacity=".3"') + circle(210, 365, 105, '#ffd27a', 'opacity=".4"') + circle(210, 365, 66, '#fff0b5') },
   lantern: { sky: 0.85, to: ['#120f2b', '#3a2848'], dark: true, tint: [0.36, 0.33, 0.52], celestial: (r) => stars(r),
@@ -234,7 +250,7 @@ const LIGHTS = {
     front: () => `<g class="beams" opacity=".2">${[['#ff4fa3', 60], ['#ffe04f', 28], ['#4ff0ff', -28], ['#8d6bff', -60]].map(([c, a]) => `<path d="M400 95L340 760H460Z" fill="${c}" transform="rotate(${a} 400 95)"/>`).join('')}</g><path d="M400 0V50" stroke="#ccd6dd" stroke-width="4"/><clipPath id="ball"><circle cx="400" cy="95" r="48"/></clipPath><g clip-path="url(#ball)">${times(64, (i) => rect(352 + (i % 8) * 12, 47 + Math.floor(i / 8) * 12, 11, 11, ['#e1e8ed', '#aab8c2', '#f5f8fa', '#ff9fd0', '#8899a6', '#9ff0ff'][(i * 7 + Math.floor(i / 8) * 3) % 6]))}</g>` },
   rainbow: { sky: 0, tint: null,
     celestial: () => ['#dd2e44', '#f4900c', '#ffcc4d', '#77b255', '#55acee', '#9266cc'].map((c, i) => `<circle cx="400" cy="460" r="${385 - i * 15}" fill="none" stroke="${c}" stroke-width="15.5" opacity=".8"/>`).join('') },
-  fireworks: { sky: 0.86, to: ['#0a0f2c', '#33275c'], dark: true, tint: [0.52, 0.46, 0.74],
+  fireworks: { sky: 0.86, to: ['#0a0f2c', '#33275c'], dark: true, tint: [0.52, 0.46, 0.74], flash: [1.12, 1.02, 1.14],
     celestial: (r) => stars(r),
     aloft: () => burst(645, 130, 115, '#ff6b81', 0) + burst(150, 120, 95, '#ffd34f', -1.6) + burst(410, 85, 75, '#6fe3ff', -3.1) + burst(745, 300, 60, '#b78bff', -2.3) + burst(270, 250, 55, '#7dffb0', -4) },
   campfire: { sky: 0.85, to: ['#0f1230', '#3b2a48'], dark: true, tint: [0.36, 0.34, 0.54], celestial: (r) => stars(r),
@@ -246,10 +262,10 @@ const LIGHTS = {
     aside: [170, 0], lamps: [[400, 420, 300, [1.12, 1.08, 1]]],
     front: () => path('M385 0H415L590 540Q400 610 210 540Z', '#fff6dc', 'opacity=".13"') },
 };
-const burst = (x, y, size, colour, delay) => `<g class="burst" style="animation-delay:${delay}s" stroke="${colour}" stroke-width="4" stroke-linecap="round">${times(16, (i) => {
+const burst = (x, y, size, colour, delay) => `<radialGradient id="halo${colour.slice(1)}"><stop stop-color="${colour}" stop-opacity=".4"/><stop offset="1" stop-color="${colour}" stop-opacity="0"/></radialGradient><g class="burst" style="animation-delay:${delay}s" stroke="${colour}" stroke-width="4" stroke-linecap="round">${times(16, (i) => {
   const a = (i / 16) * 2 * Math.PI, at = (k) => `${(x + Math.cos(a) * size * k).toFixed(1)} ${(y + Math.sin(a) * size * k).toFixed(1)}`;
   return `<path d="M${at(0.3)}L${at(i % 2 ? 0.75 : 0.95)}"/>`;
-})}${circle(x, y, size * 0.12, '#ffffff', 'stroke="none"')}</g>`;
+})}${circle(x, y, size * 0.12, '#ffffff', 'stroke="none"')}${circle(x, y, size * 2.4, `url(#halo${colour.slice(1)})`, 'stroke="none"')}</g>`;
 const stars = (r) => times(60, () => circle(r(0, 800), r(0, 380), r(0.8, 2.4), '#ffffff', `opacity="${r(0.4, 1)}"`));
 const tintFilter = (id, [r, g, b]) => `<filter id="${id}" x="0" y="0" width="${W}" height="${H}" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB"><feColorMatrix values="${r} 0 0 0 0 0 ${g} 0 0 0 0 0 ${b} 0 0 0 0 0 1 0"/></filter>`;
 
@@ -259,14 +275,22 @@ const STYLE = `<style>
 .wave{animation:wave 5s linear infinite}.wave2{animation:wave 8s linear infinite reverse}
 .sway{transform-origin:590px 0;animation:sway 4s ease-in-out infinite alternate}
 .beams{transform-origin:400px 95px;animation:sway 5s ease-in-out infinite alternate}
-.rise{animation:rise 12s linear infinite}.pulse{animation:pulse 5s ease-in-out infinite alternate}.burst{transform-box:fill-box;transform-origin:center;animation:burst 5s ease-out infinite}
+.drift2{animation:drift 9s ease-in-out infinite alternate-reverse}.gust{animation:gust 4s linear infinite}
+.breeze{animation:breeze 3.5s ease-in-out infinite}.twirl{animation:twirl 1.1s ease-in-out infinite alternate}
+.spin{transform-origin:640px 120px;animation:spin 60s linear infinite}
+.rise{animation:rise 12s linear infinite}.pulse{animation:pulse 5s ease-in-out infinite alternate}/* Peaks follow the delays of the five bursts. Keep them soft and well under three a second: faster can trigger seizures. */
+.flash{animation:flash 5s ease-in-out infinite}
+.burst{transform-box:fill-box;transform-origin:center;animation:burst 5s ease-out infinite}
 .flicker{transform-origin:170px 540px;animation:flicker 1.4s ease-in-out infinite alternate}
 .bolt{animation:bolt 7s ease-in-out infinite}
 @keyframes rain{to{transform:translate(-150px,600px)}}@keyframes snow{to{transform:translateY(600px)}}
 @keyframes drift{from{transform:translateX(-60px)}to{transform:translateX(60px)}}
 @keyframes bob{from{transform:translateY(-6px) rotate(-1deg)}to{transform:translateY(10px) rotate(1deg)}}
 @keyframes wave{to{transform:translateX(100px)}}@keyframes sway{from{transform:rotate(-3deg)}to{transform:rotate(3deg)}}
+@keyframes gust{to{transform:translateX(800px)}}@keyframes breeze{0%{transform:translateX(-90px);opacity:0}35%,60%{opacity:.75}100%{transform:translateX(110px);opacity:0}}
+@keyframes twirl{from{transform:translateX(-9px)}to{transform:translateX(9px)}}@keyframes spin{to{transform:rotate(360deg)}}
 @keyframes rise{to{transform:translateY(-600px)}}@keyframes pulse{from{opacity:.6}to{opacity:1}}
+@keyframes flash{0%,100%{opacity:.04}9%{opacity:.65}19%{opacity:.1}29%{opacity:.35}37%{opacity:.1}47%{opacity:.45}54%{opacity:.18}63%{opacity:.38}69%{opacity:.18}78%{opacity:.55}}
 @keyframes burst{0%{transform:scale(.1);opacity:0}8%{opacity:1}35%{transform:scale(1);opacity:1}75%,100%{transform:translateY(14px) scale(1.12);opacity:0}}
 @keyframes flicker{from{transform:scale(1,.94)}to{transform:scale(.95,1.06)}}
 @keyframes bolt{0%,60%,100%{opacity:.25}75%{opacity:1}}
@@ -280,7 +304,9 @@ export function render(scene, { words = true } = {}) {
   const r = randomFrom(scene.picture); // not the speech, so new words keep the same backdrop
   const envName = scene.environment?.name ?? 'meadow';
   const env = ENVIRONMENTS[envName], light = LIGHTS[scene.lighting?.name ?? 'day'];
-  const sky = env.sky.map((c, i) => (light.sky ? mix(c, light.to[i], light.sky) : c));
+  // Sunshine turns the sky blue, but only where there is air.
+  const skyShift = env.airless && light.daylight ? 0 : light.sky;
+  const sky = env.sky.map((c, i) => (skyShift ? mix(c, light.to[i], skyShift) : c));
   const speaking = Boolean(scene.speech);
   const [dx, dy] = (speaking && light.aside) || [0, 0];
   // Fireworks go off in front of clouds and buildings, unless they are seen through a window.
@@ -291,13 +317,16 @@ export function render(scene, { words = true } = {}) {
   const lit = (id, content) => {
     if (!content || !light.tint) return content;
     return `<g filter="url(#ambient)"><g id="${id}">${content}</g></g>` +
-      lamps.map((_, i) => `<g mask="url(#pool${i})"><g filter="url(#lamp${i})"><use href="#${id}"/></g></g>`).join('');
+      lamps.map((_, i) => `<g mask="url(#pool${i})"><g filter="url(#lamp${i})"><use href="#${id}"/></g></g>`).join('') +
+      // A brighter copy that fades in with each firework. Still pictures show it part lit.
+      (light.flash ? `<g opacity="${env.indoors ? 0.4 : 0.75}"><g class="flash" opacity=".3"><g filter="url(#flash)"><use href="#${id}"/></g></g></g>` : '');
   };
   const defs = `<linearGradient id="sky" x2="0" y2="1"><stop stop-color="${sky[0]}"/><stop offset=".75" stop-color="${sky[1]}"/></linearGradient>` +
     `<radialGradient id="warm"><stop stop-color="#ffb347" stop-opacity=".6"/><stop offset="1" stop-color="#ffb347" stop-opacity="0"/></radialGradient>` +
     `<radialGradient id="pool"><stop offset=".25" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>` +
     `<clipPath id="ground"><rect y="${FEET}" width="${W}" height="${H - FEET}"/></clipPath><filter id="blur" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="14"/></filter>` +
     (light.tint ? tintFilter('ambient', light.tint) : '') +
+    (light.flash ? tintFilter('flash', light.flash) : '') +
     lamps.map(([x, y, radius, tint], i) => tintFilter(`lamp${i}`, tint) + `<mask id="pool${i}" maskUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}">${circle(x, y, radius, 'url(#pool)')}</mask>`).join('');
 
   return open(scene.words) +

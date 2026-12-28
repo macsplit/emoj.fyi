@@ -15,8 +15,8 @@ starts the playground on that scene, so whoever receives it can change it and re
 | Part        | Needed   | Choices                                                                                              |
 |-------------|----------|------------------------------------------------------------------------------------------------------|
 | Subject     | yes      | 🦊 🐕 🐈 🐇 🦔 🐢 🦉 🦆 🐧 🐘 🦌 🐿️ 🦖 🐓 🐖 🐄 🐌 🦩 🦚 🤖 🐅 🐆 🐎 🐑 🐐 🐪 🦒 🦛 🦬 🦘 🐊 🦕 🐉 🐁 🦨 🦫 🦭 🐳 🐙 🦀 🐥 🦃 🦢 🦜 🦤 🐝 🦋 🦇 👻 ⛄ |
-| Environment | optional | 🌧️ ❄️ 🌫️ ⛈️ 🏜️ 🌊 🌲 🏙️ 🍂 🌸 🌋 🫧 🪐 🏰 🏠                                                                  |
-| Lighting    | optional | 🌙 🌅 🏮 🪩 🌈 🎆 🔥 🌌 🔦                                                                                    |
+| Environment | optional | 🌧️ ❄️ 🌫️ ⛈️ ☁️ 💨 🌪️ 🏜️ 🌊 🌲 🏙️ 🍂 🌸 🌋 🫧 🪐 🏰 🏠                                                          |
+| Lighting    | optional | ☀️ 🌙 🌅 🏮 🪩 🌈 🎆 🔥 🌌 🔦                                                                                 |
 | Speech      | optional | 💬 followed by up to 140 characters of anything                                                       |
 
 - Each emoji has one fixed role, so order does not matter: `/🏮/🌧️/🦊` redirects to `/🦊🌧️🏮`.
@@ -27,7 +27,7 @@ starts the playground on that scene, so whoever receives it can change it and re
   Image URLs return a picture explaining the mistake.
 - The same sentence always draws the same scene, until the code or art changes.
 
-That makes 6,750 full scenes, or 8,000 counting those that leave out the environment or lighting.
+That makes 9,000 full scenes, or 10,450 counting those that leave out the environment or lighting.
 
 ## URLs
 

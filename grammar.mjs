@@ -59,6 +59,8 @@ export const LEXICON = [
   ...[
     ['🌧️', 'rain', 'in the rain'], ['❄️', 'snow', 'in the snow'],
     ['🌫️', 'fog', 'in the fog'], ['⛈️', 'storm', 'in a thunderstorm'],
+    ['☁️', 'cloud', 'under a cloudy sky'], ['💨', 'wind', 'on a windy day'],
+    ['🌪️', 'tornado', 'near a tornado'],
     ['🏜️', 'desert', 'in the desert'], ['🌊', 'sea', 'out at sea'],
     ['🌲', 'forest', 'in the forest'], ['🏙️', 'city', 'in the city'],
     ['🍂', 'autumn', 'among autumn leaves'], ['🌸', 'blossom', 'among the blossom'],
@@ -67,7 +69,7 @@ export const LEXICON = [
     ['🏠', 'home', 'at home'],
   ].map(e('environment')),
   ...[
-    ['🌙', 'night', 'under the moon'], ['🌅', 'sunrise', 'at sunrise'],
+    ['☀️', 'sun', 'in the sunshine'], ['🌙', 'night', 'under the moon'], ['🌅', 'sunrise', 'at sunrise'],
     ['🏮', 'lantern', 'by lantern light'], ['🪩', 'disco', 'at the disco'],
     ['🌈', 'rainbow', 'beneath a rainbow'], ['🎆', 'fireworks', 'under fireworks'],
     ['🔥', 'campfire', 'by the campfire'], ['🌌', 'galaxy', 'under the Milky Way'],
@@ -80,6 +82,7 @@ const ALIASES = {
   '🌨️': '❄️', '☃️': '⛄', '🌩️': '⛈️', '🌵': '🏜️', '🌳': '🌲', '🌃': '🏙️',
   '🐯': '🐅', '🐴': '🐎', '🐏': '🐑', '🐫': '🐪', '🐲': '🐉', '🐭': '🐁', '🐀': '🐁', '🐋': '🐳', '🐤': '🐥', '🐣': '🐥',
   '🍁': '🍂', '🏡': '🏠', '🎇': '🎆', '🌠': '🌌',
+  '🌞': '☀️', '⛅': '☁️', '🌤️': '☁️', '🌥️': '☁️', '🌦️': '🌧️', '☔': '🌧️', '🌬️': '💨', '🍃': '💨',
   '🌛': '🌙', '🌕': '🌙', '🌄': '🌅',
 };
 

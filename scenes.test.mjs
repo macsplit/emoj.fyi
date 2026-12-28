@@ -14,5 +14,5 @@ test('every scene renders deterministically', () => {
     assert.doesNotMatch(svg, /undefined|NaN/);
     all++; if (e && l) full++;
   }
-  assert.deepEqual([full, all], [6750, 8000]);
+  assert.deepEqual([full, all], [9000, 10450]);
 });
