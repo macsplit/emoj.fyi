@@ -53,7 +53,7 @@ async function respond(req, res) {
   };
   if (req.method !== 'GET' && req.method !== 'HEAD') return send(405, { allow: 'GET, HEAD' });
   const raw = req.url.split('?')[0];
-  if (raw === '/') return send(200, HTML, sharePage(req, parse('🦊🌧️🏮/💬Ship it on Friday?'))); // the playground's opening scene
+  if (raw === '/') return send(200, HTML, sharePage(req, parse('🦊🌧️🏮/💬Ship it on Friday'))); // the playground's opening scene
   if (raw === '/grammar.mjs') return send(200, { 'content-type': 'text/javascript; charset=utf-8' }, grammar);
   if (raw === '/lexicon.json') return send(200, { 'content-type': 'application/json' }, lexicon);
   if (raw === '/favicon.ico') return send(204, {});

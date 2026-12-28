@@ -31,6 +31,12 @@ test('the address bar never holds invisible characters', async ({ page }) => {
   await expect(page.locator('h1')).toHaveText('a fox among autumn leaves in the sunshine');
 });
 
+test('the opening scene has a tidy address', async ({ page }) => {
+  await page.goto('/');
+  const link = await page.locator('#link').getAttribute('href');
+  expect(decodeURI(new URL(link).pathname)).toBe('/🦊🌧🏮/💬Ship it on Friday'); // decodeURI leaves %3F and the like visible
+});
+
 test('the tab title follows the scene', async ({ page }) => {
   await page.goto('/' + encodeURIComponent('🦜🔥'));
   await expect(page).toHaveTitle('A parrot by the campfire');

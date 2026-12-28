@@ -3,9 +3,9 @@
 A tiny visual language where a URL is a sentence, and every valid sentence is a picture.
 Try it at **[emoj.fyi](https://emoj.fyi)**.
 
-![A fox in the rain by lantern light, saying "Ship it on Friday?"](docs/example.png)
+![A fox in the rain by lantern light, saying "Ship it on Friday"](docs/example.png)
 
-    https://emoj.fyi/🦊🌧️🏮/💬Ship it on Friday?
+    https://emoj.fyi/🦊🌧️🏮/💬Ship it on Friday
 
 Pasted into a chat app, a link like that is designed to preview as the picture. Opened in a browser, it
 starts the playground on that scene, so whoever receives it can change it and reply with their own.
@@ -45,6 +45,10 @@ Needs Node 20 or later.
     npm start        # http://127.0.0.1:8033/
     npm test
     npx playwright install firefox chromium && npm run test:browser
+
+To see a scene in a whole Firefox window, address bar included (needs `xvfb` and ImageMagick):
+
+    npm run window -- '🦊🍂☀️/💬Hello' out.png
 
 | Variable     | Default            | Purpose                                                  |
 |--------------|--------------------|----------------------------------------------------------|
