@@ -214,7 +214,10 @@ const ENVIRONMENTS = {
     ground: () => hill(HORIZON + 20, 15, '#8b9c8c'),
     front: () => `<g filter="url(#blur)" fill="#eef2f3"><g class="drift">${[[150, 330, 0.55], [600, 390, 0.6], [330, 475, 0.5], [700, 545, 0.65], [80, 560, 0.6]].map(([x, y, o]) => `<ellipse cx="${x}" cy="${y}" rx="330" ry="34" opacity="${o}"/>`).join('')}</g></g>` },
   storm: { sky: ['#2f3548', '#6b7288'], back: () => hill(HORIZON - 10, 70, '#3f5049'),
-    glow: () => path('M610 110L560 235H598L572 350L662 205H620L652 110Z', '#ffe58a', 'class="bolt"') + rainClouds('#474d60'),
+    flash: [1.75, 1.8, 2.05],
+    glow: (r, dark, flashing) => (flashing ? circle(610, 190, 420, 'url(#sheet)', 'class="bolt" opacity=".5"') : '') +
+      path('M610 110L560 235H598L572 350L662 205H620L652 110Z', '#ffe58a', 'class="bolt"') + rainClouds('#474d60') +
+      (flashing ? `<g opacity=".8"><g class="bolt" opacity=".4">${rainClouds('#949bb8')}</g></g>` : ''),
     ground: (r) => hill(HORIZON + 20, 15, '#394b43') + times(9, () => `<ellipse cx="${r(20, 780)}" cy="${r(480, 590)}" rx="${r(25, 60)}" ry="${r(4, 9)}" fill="#8fb0c4" opacity=".45"/>`),
     front: (r) => rain(r, 150) },
   desert: { sky: ['#6fbfe6', '#fbe8c4'], back: () => path('M60 420V300H90V270H215V310H240V420ZM590 420V330H620V295H700V340H725V420Z', '#cf7c4f') + hill(HORIZON, 40, '#eab873'),
@@ -309,17 +312,20 @@ export function render(scene, { words = true } = {}) {
   const sky = env.sky.map((c, i) => (skyShift ? mix(c, light.to[i], skyShift) : c));
   const speaking = Boolean(scene.speech);
   const [dx, dy] = (speaking && light.aside) || [0, 0];
+  // Lightning lights the scene, but not on top of fireworks: together they could flash too fast to be safe.
+  const strikes = Boolean(env.flash && !light.flash);
   // Fireworks go off in front of clouds and buildings, unless they are seen through a window.
   const aloft = light.aloft?.() ?? '';
   const lamps = (light.lamps ?? []).map(([x, y, ...rest]) => [x + dx, y + dy, ...rest]);
 
   // Paint a layer in ambient light, then again inside each lamp's pool of light.
   const lit = (id, content) => {
-    if (!content || !light.tint) return content;
-    return `<g filter="url(#ambient)"><g id="${id}">${content}</g></g>` +
+    if (!content || !(light.tint || strikes)) return content;
+    return `<g${light.tint ? ' filter="url(#ambient)"' : ''}><g id="${id}">${content}</g></g>` +
       lamps.map((_, i) => `<g mask="url(#pool${i})"><g filter="url(#lamp${i})"><use href="#${id}"/></g></g>`).join('') +
       // A brighter copy that fades in with each firework. Still pictures show it part lit.
-      (light.flash ? `<g opacity="${env.indoors ? 0.4 : 0.75}"><g class="flash" opacity=".3"><g filter="url(#flash)"><use href="#${id}"/></g></g></g>` : '');
+      (light.flash ? `<g opacity="${env.indoors ? 0.4 : 0.75}"><g class="flash" opacity=".3"><g filter="url(#flash)"><use href="#${id}"/></g></g></g>` : '') +
+      (strikes ? `<g opacity="${light.dark ? 0.45 : 0.7}"><g class="bolt" opacity=".4"><g filter="url(#strike)"><use href="#${id}"/></g></g></g>` : '');
   };
   const defs = `<linearGradient id="sky" x2="0" y2="1"><stop stop-color="${sky[0]}"/><stop offset=".75" stop-color="${sky[1]}"/></linearGradient>` +
     `<radialGradient id="warm"><stop stop-color="#ffb347" stop-opacity=".6"/><stop offset="1" stop-color="#ffb347" stop-opacity="0"/></radialGradient>` +
@@ -327,6 +333,7 @@ export function render(scene, { words = true } = {}) {
     `<clipPath id="ground"><rect y="${FEET}" width="${W}" height="${H - FEET}"/></clipPath><filter id="blur" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="14"/></filter>` +
     (light.tint ? tintFilter('ambient', light.tint) : '') +
     (light.flash ? tintFilter('flash', light.flash) : '') +
+    (strikes ? tintFilter('strike', env.flash) + '<radialGradient id="sheet"><stop stop-color="#dfe6ff" stop-opacity=".6"/><stop offset="1" stop-color="#dfe6ff" stop-opacity="0"/></radialGradient>' : '') +
     lamps.map(([x, y, radius, tint], i) => tintFilter(`lamp${i}`, tint) + `<mask id="pool${i}" maskUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}">${circle(x, y, radius, 'url(#pool)')}</mask>`).join('');
 
   return open(scene.words) +
@@ -335,7 +342,7 @@ export function render(scene, { words = true } = {}) {
     (light.celestial?.(r) ?? '') +
     (env.indoors ? aloft : '') +
     lit('back', env.back(r)) +
-    (env.glow?.(r, light.dark) ?? '') +
+    (env.glow?.(r, light.dark, strikes) ?? '') +
     (env.indoors ? '' : aloft) +
     lit('fore', env.ground(r) + subject(scene.subject, envName, speaking) + (env.after?.(r) ?? '')) +
     (env.front ? `<g opacity="${light.dark ? 0.55 : 1}">${env.front(r)}</g>` : '') +
