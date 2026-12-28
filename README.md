@@ -22,7 +22,7 @@ starts the playground on that scene, so whoever receives it can change it and re
 - Each emoji has one fixed role, so order does not matter: `/🏮/🌧️/🦊` redirects to `/🦊🌧️🏮`.
 - Everything after 💬 is speech, including emoji and slashes. When typing a URL by hand, percent-encode
   `#`, `%` and any `?` that is not at the end. The playground does this for you.
-- Emoji variation selectors are ignored, and a few near-synonyms (🐶, 🌛) redirect to the main emoji.
+- Emoji variation selectors are ignored and left out of URLs, where browsers show them as `%EF%B8%8F`. A few near-synonyms (🐶, 🌛) redirect to the main emoji.
 - An emoji outside the vocabulary gives a 404. A missing subject, or two of the same part, gives a 400.
   Image URLs return a picture explaining the mistake.
 - The same sentence always draws the same scene, until the code or art changes.
@@ -44,6 +44,7 @@ Needs Node 20 or later.
     npm install
     npm start        # http://127.0.0.1:8033/
     npm test
+    npx playwright install firefox chromium && npm run test:browser
 
 | Variable     | Default            | Purpose                                                  |
 |--------------|--------------------|----------------------------------------------------------|

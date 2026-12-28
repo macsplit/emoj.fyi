@@ -1,0 +1,66 @@
+import { test, expect } from '@playwright/test';
+import { LEXICON } from '../grammar.mjs';
+
+const key = (page, name) => page.getByRole('button', { name, exact: true });
+const pressed = (page) => page.locator('.keys button[aria-pressed=true]').evaluateAll((all) => all.map((b) => b.title));
+// What is painted, not just what the attributes say.
+const highlighted = (page) => page.locator('.keys button').evaluateAll((all) =>
+  all.filter((b) => getComputedStyle(b).backgroundColor !== 'rgba(0, 0, 0, 0)').map((b) => b.title));
+const path = (page) => new URL(page.url()).pathname;
+
+for (const colorScheme of ['light', 'dark']) test(`only the current choices are highlighted (${colorScheme})`, async ({ page }) => {
+  await page.emulateMedia({ colorScheme });
+  await page.goto('/');
+  for (const name of ['deer', 'sheep', 'fox', 'desert', 'autumn', 'night', 'campfire', 'sun']) await key(page, name).click();
+  await expect.poll(() => pressed(page)).toEqual(['fox', 'autumn', 'sun']);
+  await expect.poll(() => highlighted(page)).toEqual(['fox', 'autumn', 'sun']);
+  await key(page, 'sun').click();
+  await expect.poll(() => highlighted(page)).toEqual(['fox', 'autumn']);
+});
+
+test('the address bar never holds invisible characters', async ({ page }) => {
+  await page.goto('/');
+  for (const { name, role } of LEXICON.filter((x) => x.emoji.includes('\uFE0F'))) {
+    await key(page, name).click();
+    expect(path(page), name).not.toContain('%EF%B8%8F');
+    if (role !== 'subject') await key(page, name).click();
+  }
+  // Links shared before this was fixed still work, and tidy themselves up.
+  await page.goto('/' + encodeURIComponent('🦊🍂☀️'));
+  expect(decodeURIComponent(path(page))).toBe('/🦊🍂☀');
+  await expect(page.locator('h1')).toHaveText('a fox among autumn leaves in the sunshine');
+});
+
+test('the tab title follows the scene', async ({ page }) => {
+  await page.goto('/' + encodeURIComponent('🦜🔥'));
+  await expect(page).toHaveTitle('A parrot by the campfire');
+  await key(page, 'fox').click();
+  await expect(page).toHaveTitle('A fox by the campfire');
+});
+
+test('speech reaches the picture and survives a reload', async ({ page }) => {
+  await page.goto('/');
+  await page.getByLabel('Speech bubble').fill('Ready? 50% & #1 / 🎉');
+  await expect(page.locator('h1')).toContainText('saying “Ready? 50% & #1 / 🎉”');
+  await expect.poll(() => decodeURIComponent(path(page))).toBe('/🦊🌧🏮/💬Ready? 50% & #1 / 🎉');
+  await page.reload();
+  await expect(page.getByLabel('Speech bubble')).toHaveValue('Ready? 50% & #1 / 🎉');
+  await expect.poll(() => page.locator('#picture').evaluate((i) => i.complete && i.naturalWidth)).toBe(800);
+});
+
+test('a typed sentence selects its keys, and mistakes are explained', async ({ page }) => {
+  await page.goto('/');
+  const typed = page.getByLabel('Or type the whole sentence');
+  await typed.fill('🌙👻');
+  await expect.poll(() => highlighted(page)).toEqual(['ghost', 'night']);
+  await expect(key(page, 'ghost')).toBeInViewport();
+  await typed.fill('🍕');
+  await expect(page.locator('h1')).toContainText('“🍕” is not in the vocabulary');
+});
+
+test('nothing spills off the side of the screen', async ({ page }) => {
+  await page.goto('/');
+  await page.getByLabel('Speech bubble').fill('x'.repeat(140));
+  await expect(page.locator('h1')).toContainText('xxx');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+});

@@ -61,18 +61,20 @@
 
   // Show a sentence everywhere except the field being typed in.
   const show = (text, source) => {
-    let words;
+    let words, path = toPath(text);
     try {
       scene = parse(text);
-      text = scene.canonical;
+      text = scene.sentence;
+      path = toPath(scene.canonical);
       words = scene.words;
       if (source !== 'speech') $('speech').value = scene.speech;
     } catch (err) { words = err.message; } // the server draws the same message
     if (source !== 'typed') $('typed').value = text;
     $('words').textContent = $('picture').alt = words;
-    const url = location.origin + toPath(text), image = location.origin + '/svg' + toPath(text);
+    document.title = words[0].toUpperCase() + words.slice(1);
+    const url = location.origin + path, image = location.origin + '/svg' + path;
     if ($('picture').src !== image) $('picture').src = image;
-    $('png').href = location.origin + '/png' + toPath(text);
+    $('png').href = location.origin + '/png' + path;
     $('link').href = url;
     $('link').textContent = location.host + '/' + text;
     for (const b of document.querySelectorAll('.keys button')) {

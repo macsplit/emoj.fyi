@@ -107,7 +107,7 @@ const tidy = (s) => s.normalize('NFC').replace(/\s+/gu, ' ')
 /** Percent-encode a sentence as a URL path, keeping its slashes. */
 export const toPath = (sentence) => '/' + sentence.split('/').map(encodeURIComponent).join('/');
 
-/** Parse decoded text such as "🏮/🦊🌧" into { subject, environment, lighting, speech, picture, canonical, words }. */
+/** Parse decoded text such as "🏮/🦊🌧" into { subject, environment, lighting, speech, picture, sentence, canonical, words }. */
 export function parse(sentence) {
   const at = sentence.indexOf(SPEECH);
   const text = at < 0 ? sentence : sentence.slice(0, at);
@@ -130,11 +130,13 @@ export function parse(sentence) {
   if (!scene.subject) throw new GrammarError(400, 'A sentence needs a subject, such as 🦊.');
   const used = ROLES.map((r) => scene[r]).filter(Boolean);
   const picture = used.map((x) => x.emoji).join('');
+  const said = speech && `/${SPEECH}${speech}`;
   return {
     ...scene,
     speech,
     picture,
-    canonical: picture + (speech && `/${SPEECH}${speech}`),
+    sentence: picture + said, // for reading
+    canonical: bare(picture) + said, // for URLs: address bars show the invisible U+FE0F as %EF%B8%8F
     words: used.map((x) => x.words).join(' ') + (speech && `, saying “${speech}”`),
   };
 }

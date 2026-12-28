@@ -8,7 +8,7 @@ import { handle } from './server.mjs';
 const of = (role) => LEXICON.filter((x) => x.role === role);
 
 test('order, separators, selectors and aliases all reach one canonical form', () => {
-  for (const s of ['🦊🌧️🏮', '🏮🦊🌧️', '/🌧/🦊/🏮', '🦊+🌧+🏮', '🦊🦊🌧️🏮']) assert.equal(parse(s).canonical, '🦊🌧️🏮');
+  for (const s of ['🦊🌧️🏮', '🏮🦊🌧️', '/🌧/🦊/🏮', '🦊+🌧+🏮', '🦊🦊🌧️🏮']) assert.equal(parse(s).canonical, '🦊\u{1F327}🏮');
   assert.equal(parse('🐶🌛').canonical, '🐕🌙');
   assert.equal(parse('🦊🌧️🏮').words, 'a fox in the rain by lantern light');
 });
@@ -46,7 +46,8 @@ test('HTTP: canonical 200, others redirect, errors are escaped pictures', async 
   await new Promise((ok) => server.once('listening', ok));
   t.after(() => { server.closeAllConnections(); server.close(); });
   const get = (p, o) => fetch(`http://127.0.0.1:${server.address().port}${p}`, { redirect: 'manual', headers: { accept: 'image/*' }, ...o });
-  const canonical = '/' + encodeURIComponent('🦊🌧️🏮');
+  const canonical = toPath(parse('🦊🌧️🏮').canonical);
+  assert.doesNotMatch(canonical, /%EF%B8%8F/);
   const ok = await get(canonical);
   assert.equal(ok.status, 200);
   assert.match(ok.headers.get('content-type'), /svg/);
@@ -74,7 +75,7 @@ test('PNG and link previews', async (t) => {
   await new Promise((ok) => server.once('listening', ok));
   t.after(() => { server.closeAllConnections(); server.close(); });
   const base = `http://127.0.0.1:${server.address().port}`;
-  const path = toPath('🦊🌧️🏮/💬Say "hi" & <go> $& 🎉');
+  const path = toPath('🦊\u{1F327}🏮/💬Say "hi" & <go> $& 🎉');
   // Preview bots send */* or nothing useful; browsers opening a link ask for text/html as well as images.
   for (const accept of ['*/*', 'text/html,image/avif,image/webp,*/*;q=0.8']) {
     const res = await fetch(base + path, { headers: { accept } });
