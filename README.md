@@ -47,6 +47,10 @@ Any site can use the pictures directly, and scripts can fetch them too (CORS is 
 
 SVGs are animated; use `/png/` where SVG is not accepted. In Markdown, write spaces as `%20`.
 
+Safari sometimes freezes the animation of an SVG in an `<img>`. If the movement matters, use an `<object>` instead:
+
+    <object type="image/svg+xml" data="https://emoj.fyi/svg/🦊🌧🏮/💬Hello" role="img" aria-label="A fox in the rain saying hello"></object>
+
 ## Run it
 
 Needs Node 20 or later. It uses `sharp` for PNGs and `obscenity` for the word filter.
