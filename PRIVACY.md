@@ -26,9 +26,10 @@ same way.
   from attack, so it processes your IP address and the pages you ask for, possibly outside your country. If a
   connection fails, your browser may report that to Cloudflare. It could also set a security cookie if it needs to
   check that a visitor is not a bot.
-- **[Vultr](https://www.vultr.com/legal/privacy/)** hosts the server.
 - **[GitHub](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement)** hosts the source
   code and problem reports, if you follow those links.
+
+The site runs on a rented virtual server. The hosting company supplies the machine and plays no part in running the site.
 
 ## Links are not private
 
