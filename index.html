@@ -69,6 +69,15 @@
   let slot = 'subject'; // which character the picker is choosing: subject (left) or partner (right)
   const chosen = (role) => scene[role === 'subject' ? slot : role];
 
+  // Only the server knows which words are refused. If these are, do not repeat them in the page either.
+  const checkAllowed = async (image) => {
+    const res = await fetch(image, { method: 'HEAD' }).catch(() => null);
+    if (res?.status !== 422 || $('picture').src !== image) return;
+    $('words').textContent = $('picture').alt = document.title = 'Sorry, we can’t draw that one.';
+    $('link').textContent = location.host;
+    $('link').href = '/';
+  };
+
   // Show a sentence everywhere except the field being typed in.
   const show = (text, source) => {
     let words, path = toPath(text);
@@ -86,6 +95,7 @@
     const url = location.origin + path, image = location.origin + '/svg' + path;
     if ($('picture').src !== image) $('picture').src = image;
     $('png').href = location.origin + '/png' + path;
+    if (scene.speech || scene.reply) checkAllowed(image);
     $('link').href = url;
     $('link').textContent = location.host + '/' + text;
     $('replying').hidden = !scene.partner;

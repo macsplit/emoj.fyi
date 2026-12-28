@@ -41,7 +41,7 @@ That makes 9,000 full scenes with one character and 450,000 with two, before any
 
 ## Run it
 
-Needs Node 20 or later.
+Needs Node 20 or later. It uses `sharp` for PNGs and `obscenity` for the word filter.
 
     npm install
     npm start        # http://127.0.0.1:8033/
@@ -69,7 +69,9 @@ SSH as root. For your own copy, change `PUBLIC_URL` and `PORT` in the unit, and 
 
 - Each client can request 30 new PNGs a minute, drawn one at a time. Clients are told apart by Cloudflare's
   `cf-connecting-ip` header, so keep the app on localhost behind Cloudflare, or change `clientOf` in `limit.mjs`.
-- Scenes are marked `noindex`, but **nothing filters what the bubbles say**.
+- Scenes are marked `noindex`, to keep what people write out of search results.
+- `filter.mjs` refuses English slurs and sexual violence with a 422, and lets ordinary swearing through. It stops the
+  obvious cases, not determined people. To block more words privately, put `BLOCKED_WORDS=one,two` in `/etc/emoj.env`.
 
 ## Code
 
@@ -78,6 +80,7 @@ SSH as root. For your own copy, change `PUBLIC_URL` and `PORT` in the unit, and 
 | `grammar.mjs` | Vocabulary, parser and canonical form; shared with the browser |
 | `render.mjs`  | Draws a scene as layered SVG                                   |
 | `png.mjs`     | Turns a scene into a PNG, with a small in-memory cache         |
+| `filter.mjs`  | Refuses hateful words                                          |
 | `limit.mjs`   | Rate limit for new PNGs                                        |
 | `server.mjs`  | HTTP routes and preview tags                                   |
 | `index.html`  | Playground                                                     |

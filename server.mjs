@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { parse, toPath, GrammarError, LEXICON, SPEECH } from './grammar.mjs';
+import { checkSpeech } from './filter.mjs';
 import { render, renderError, escapeXml } from './render.mjs';
 import { BusyError, clientOf } from './limit.mjs';
 import { toPng, errorPng, WIDTH, HEIGHT } from './png.mjs';
@@ -72,6 +73,7 @@ async function respond(req, res) {
     // A hand-typed “💬Ready?” arrives as an empty query string; give the question mark back.
     const asked = text.includes(SPEECH) && req.url.endsWith('?');
     const scene = parse(asked ? text + '?' : text);
+    checkSpeech(scene);
     if (text !== scene.canonical) return send(301, { ...vary, location: prefix + toPath(scene.canonical) });
     const body = format === 'png' ? await toPng(scene, clientOf(req)) : format === 'svg' ? render(scene) : sharePage(req, scene);
     const etag = `"${createHash('sha256').update(body).digest('base64url').slice(0, 20)}"`;

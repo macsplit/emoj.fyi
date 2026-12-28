@@ -89,3 +89,12 @@ test('a second character can be added, answer back, and leave', async ({ page })
   await expect(page.getByLabel('Reply')).toBeHidden();
   expect(decodeURIComponent(path(page))).toBe('/🦊🌧🏮/💬Ship it on Friday');
 });
+
+test('refused words are not repeated on the page', async ({ page }) => {
+  await page.goto('/');
+  await page.getByLabel('Speech bubble').fill('r3tard');
+  await expect(page.locator('h1')).toHaveText('Sorry, we can’t draw that one.');
+  await page.getByLabel('Speech bubble').fill('oh shit');
+  await expect(page.locator('h1')).toContainText('saying “oh shit”');
+  await expect(page.locator('#link')).toContainText('oh shit');
+});
