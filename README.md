@@ -39,6 +39,14 @@ That makes 9,000 full scenes with one character and 450,000 with two, before any
 | `/svg/🦊🌧️🏮` | Always the animated SVG                                               |
 | `/png/🦊🌧️🏮` | Always a still 1200×900 PNG                                           |
 
+## Embedding
+
+Any site can use the pictures directly, and scripts can fetch them too (CORS is open for images):
+
+    <img src="https://emoj.fyi/svg/🦊🌧🏮/💬Hello" alt="A fox in the rain saying hello">
+
+SVGs are animated; use `/png/` where SVG is not accepted. In Markdown, write spaces as `%20`.
+
 ## Run it
 
 Needs Node 20 or later. It uses `sharp` for PNGs and `obscenity` for the word filter.

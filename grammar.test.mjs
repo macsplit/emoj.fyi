@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createServer, request } from 'node:http';
 import { parse, toPath, LEXICON } from './grammar.mjs';
 import { render, speechLayout } from './render.mjs';
+import { forget, limited } from './limit.mjs';
 import { handle } from './server.mjs';
 
 const of = (role) => LEXICON.filter((x) => x.role === role);
@@ -133,4 +134,10 @@ test('new PNGs are rate limited per client, cached ones are not', async (t) => {
   assert.equal((await get(toPath('🦊'), '192.0.2.1')).status, 200); // already drawn
   const burst = await Promise.all(Array.from({ length: 25 }, (_, i) => get('/🍕x' + i, '198.51.100.' + i)));
   assert.ok(burst.some((r) => r.status === 503) && burst.some((r) => r.status === 404));
+});
+
+test('the rate limiter forgets addresses after a minute', async () => {
+  await limited('203.0.113.9', async () => {});
+  assert.ok(forget() >= 1);
+  assert.equal(forget(Date.now() + 60_000), 0);
 });

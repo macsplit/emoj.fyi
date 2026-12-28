@@ -24,6 +24,13 @@ function spend(client, now = Date.now()) {
   b.tokens -= 1;
 }
 
+/** Drop addresses idle for a minute: by then their allowance is full again. PRIVACY.md promises this. */
+export function forget(now = Date.now()) {
+  for (const [client, { at }] of buckets) if (now - at >= 60_000) buckets.delete(client);
+  return buckets.size;
+}
+setInterval(() => forget(), 30_000).unref();
+
 /** Run one drawing at a time, refusing clients that ask too often and work that would pile up. */
 export function limited(client, job) {
   if (waiting >= QUEUE) throw new BusyError(503);

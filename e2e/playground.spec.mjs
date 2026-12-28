@@ -1,3 +1,4 @@
+import { createServer } from 'node:http';
 import { test, expect } from '@playwright/test';
 import { LEXICON } from '../grammar.mjs';
 
@@ -97,4 +98,31 @@ test('refused words are not repeated on the page', async ({ page }) => {
   await page.getByLabel('Speech bubble').fill('oh shit');
   await expect(page.locator('h1')).toContainText('saying “oh shit”');
   await expect(page.locator('#link')).toContainText('oh shit');
+});
+
+for (const strict of [false, true]) test(`other ${strict ? 'strictly isolated ' : ''}sites can embed and read the pictures`, async ({ page, baseURL }) => {
+  // A real server, because Chromium will not let a faked page reach this machine.
+  const other = createServer((req, res) => {
+    res.writeHead(200, { 'content-type': 'text/html', ...(strict && { 'cross-origin-embedder-policy': 'require-corp' }) });
+    res.end('<h1>Another site</h1>');
+  }).listen(0, '127.0.0.1');
+  await new Promise((ok) => other.once('listening', ok));
+  await page.goto(`http://localhost:${other.address().port}/`);
+  const results = await page.evaluate(async (base) => {
+    const image = (src, crossOrigin) => new Promise((done) => {
+      const i = new Image();
+      if (crossOrigin) i.crossOrigin = crossOrigin;
+      i.onload = () => done(true);
+      i.onerror = () => done(false);
+      i.src = src;
+    });
+    const fox = encodeURIComponent('🦊');
+    return Promise.all([
+      image(`${base}/${fox}`), image(`${base}/svg/${fox}`), image(`${base}/png/${fox}`), image(`${base}/png/${fox}?read`, 'anonymous'),
+      image(`${base}/svg/${encodeURIComponent('🏮🦊')}?redirected`, 'anonymous'), fetch(`${base}/svg/${fox}?fetched`).then((r) => r.ok, () => false),
+    ]);
+  }, baseURL);
+  other.closeAllConnections();
+  other.close();
+  expect(results).toEqual([true, true, true, true, true, true]);
 });

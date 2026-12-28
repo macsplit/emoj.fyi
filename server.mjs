@@ -12,8 +12,11 @@ const page = readFileSync(new URL('./index.html', import.meta.url), 'utf8');
 const grammar = readFileSync(new URL('./grammar.mjs', import.meta.url), 'utf8'); // shared with the playground
 const lexicon = JSON.stringify(LEXICON.map(({ role, emoji, name, words }) => ({ role, emoji, name, words })));
 const HTML = { 'content-type': 'text/html; charset=utf-8' };
-const PNG = { 'content-type': 'image/png', 'x-content-type-options': 'nosniff' };
+// Any site may embed or read the pictures: they are public, and there are no logins or cookies to protect.
+const SHARED = { 'access-control-allow-origin': '*', 'cross-origin-resource-policy': 'cross-origin' };
+const PNG = { ...SHARED, 'content-type': 'image/png', 'x-content-type-options': 'nosniff' };
 const SVG = {
+  ...SHARED,
   'content-type': 'image/svg+xml; charset=utf-8',
   'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'",
   'x-content-type-options': 'nosniff',
@@ -74,7 +77,7 @@ async function respond(req, res) {
     const asked = text.includes(SPEECH) && req.url.endsWith('?');
     const scene = parse(asked ? text + '?' : text);
     checkSpeech(scene);
-    if (text !== scene.canonical) return send(301, { ...vary, location: prefix + toPath(scene.canonical) });
+    if (text !== scene.canonical) return send(301, { ...(format !== 'html' && SHARED), ...vary, location: prefix + toPath(scene.canonical) });
     const body = format === 'png' ? await toPng(scene, clientOf(req)) : format === 'svg' ? render(scene) : sharePage(req, scene);
     const etag = `"${createHash('sha256').update(body).digest('base64url').slice(0, 20)}"`;
     const headers = { ...type, ...vary, etag, 'cache-control': 'public, max-age=300' };
