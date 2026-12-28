@@ -16,3 +16,14 @@ test('every scene renders deterministically', () => {
   }
   assert.deepEqual([full, all], [9000, 10450]);
 });
+
+test('every pair of characters renders', () => {
+  const places = [null, ...of('environment')], lights = [null, ...of('lighting')];
+  let i = 0;
+  for (const a of of('subject')) for (const b of of('subject')) {
+    const [env, light] = [places[i % places.length], lights[i % lights.length]];
+    i++;
+    assert.doesNotMatch(render(parse([a, b, env, light].filter(Boolean).map((x) => x.emoji).join('') + '/💬Hi/💬Hello')), /undefined|NaN/);
+  }
+  assert.equal(i, 2500);
+});

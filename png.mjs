@@ -14,19 +14,17 @@ const raster = (svg) => sharp(Buffer.from(svg), { density: 72 * SCALE });
 const finish = (image) => image.removeAlpha().png({ compressionLevel: 6 }).toBuffer();
 
 async function draw(scene) {
-  if (!scene.speech) return finish(raster(render(scene)));
   // The SVG rasterizer flattens emoji to silhouettes, so Pango draws the words instead.
-  const { lines, size, x, y, w, h } = speechLayout(scene);
-  const words = await sharp({ text: {
-    text: `<span foreground="#26231e" line_height="${Math.round(size * 1.25 * SCALE * 1024)}">${lines.map(escapeXml).join('\n')}</span>`,
-    font: `sans-serif Semi-Bold ${size}`, dpi: 72 * SCALE, align: 'center', rgba: true,
-  } }).resize({ width: Math.floor(w * SCALE), height: Math.floor(h * SCALE), fit: 'inside', withoutEnlargement: true })
-    .png().toBuffer({ resolveWithObject: true });
-  return finish(raster(render(scene, { words: false })).composite([{
-    input: words.data,
-    left: Math.round(x * SCALE - words.info.width / 2),
-    top: Math.round(y * SCALE - words.info.height / 2),
-  }]));
+  const words = [];
+  for (const { lines, size, x, y, w, h } of speechLayout(scene)) {
+    const { data, info } = await sharp({ text: {
+      text: `<span foreground="#26231e" line_height="${Math.round(size * 1.25 * SCALE * 1024)}">${lines.map(escapeXml).join('\n')}</span>`,
+      font: `sans-serif Semi-Bold ${size}`, dpi: 72 * SCALE, align: 'center', rgba: true,
+    } }).resize({ width: Math.floor(w * SCALE), height: Math.floor(h * SCALE), fit: 'inside', withoutEnlargement: true })
+      .png().toBuffer({ resolveWithObject: true });
+    words.push({ input: data, left: Math.round(x * SCALE - info.width / 2), top: Math.round(y * SCALE - info.height / 2) });
+  }
+  return finish(raster(render(scene, { words: false })).composite(words));
 }
 
 /** PNG of a scene at rest (no animation). Recent ones are kept in memory. */

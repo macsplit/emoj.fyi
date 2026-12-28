@@ -70,3 +70,22 @@ test('nothing spills off the side of the screen', async ({ page }) => {
   await expect(page.locator('h1')).toContainText('xxx');
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 });
+
+test('a second character can be added, answer back, and leave', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByLabel('Reply')).toBeHidden();
+  await page.getByRole('button', { name: '+ Add a second' }).click();
+  await key(page, 'dog').click();
+  await page.getByLabel('Reply').fill('Absolutely not');
+  await expect(page.locator('h1')).toHaveText('a fox and a dog in the rain by lantern light, the fox saying “Ship it on Friday” and the dog saying “Absolutely not”');
+  expect(decodeURIComponent(path(page))).toBe('/🦊🐕🌧🏮/💬Ship it on Friday/💬Absolutely not');
+  expect(await highlighted(page)).toEqual(['dog', 'rain', 'lantern']);
+  await page.getByRole('button', { name: '🦊 Left' }).click();
+  expect(await highlighted(page)).toEqual(['fox', 'rain', 'lantern']);
+  await page.reload();
+  await expect(page.getByLabel('Reply')).toHaveValue('Absolutely not');
+  await page.getByRole('button', { name: '🐕 Right' }).click();
+  await key(page, 'dog').click();
+  await expect(page.getByLabel('Reply')).toBeHidden();
+  expect(decodeURIComponent(path(page))).toBe('/🦊🌧🏮/💬Ship it on Friday');
+});

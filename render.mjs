@@ -60,16 +60,19 @@ const BODIES = {
     `<g transform="translate(7 0) scale(.61)">${head}</g>`,
 };
 
-// A speaking subject stands to the right, and giants shrink a little, to leave room for the bubble.
-function stance(s, speaking) {
+// Where a character stands. Alone it takes the middle, or the right when speaking. In a pair, this is the
+// right-hand one, facing left; the left-hand one is the same thing mirrored. Giants shrink to leave room.
+function stance(s, { speaking, pair }) {
   const size = s.size ?? 1;
-  return { x: speaking ? 570 : 400, scale: 7.4 * (speaking ? Math.min(size, 1.1) : size), feet: s.feet ?? 36, base: FEET - (s.lift ?? 0) };
+  return { x: pair ? 595 : speaking ? 570 : 400, scale: 7.4 * (speaking || pair ? Math.min(size, 1.1) : size), feet: s.feet ?? 36, base: FEET - (s.lift ?? 0) };
 }
+const mirrored = (content) => `<g transform="translate(${W} 0) scale(-1 1)">${content}</g>`;
 
-function subject(s, environment, speaking) {
-  const { x, scale, feet, base } = stance(s, speaking);
+function subject(s, environment, cast) {
+  const { x, scale, feet, base } = stance(s, cast);
   const body = BODIES[s.name] ? BODIES[s.name](art(s.emoji)) : art(s.emoji);
-  const place = (sy) => `translate(${x - 18 * scale} ${sy > 0 ? base - feet * scale : 2 * FEET - base + feet * scale}) scale(${scale} ${sy * scale})`;
+  const sx = cast.pair && s.facesRight ? -1 : 1; // turn round to face the other character
+  const place = (sy) => `translate(${x - sx * 18 * scale} ${sy > 0 ? base - feet * scale : 2 * FEET - base + feet * scale}) scale(${sx * scale} ${sy * scale})`;
   if (environment === 'sea') return `<g class="bob"><g transform="${place(1)}">${body}</g></g>`;
   const wet = environment === 'rain' || environment === 'storm';
   return `<ellipse cx="${x}" cy="${FEET}" rx="${16 * scale}" ry="${2.2 * scale}" fill="${wet ? '#8fb0c4' : '#000'}" opacity="${wet ? 0.65 : 0.2}"/>` +
@@ -105,36 +108,58 @@ function wrap(text, limit) {
   return [...lines, line];
 }
 
-function layout(s, speech) {
-  const { x, scale, feet, base } = stance(s, true);
+// The largest type that fits; long words are only broken once it is getting small.
+function fit(speech, maxW, maxH) {
+  for (let size = 54; ; size -= 2) {
+    const lines = wrap(speech, maxW / size);
+    const whole = speech.split(' ').every((w) => CJK.test(w) || textWidth(w) * size <= maxW);
+    if (size <= 14 || (lines.length * size * 1.25 <= maxH && (whole || size <= 20))) return { size, lines };
+  }
+}
+
+const PAD_X = 26, PAD_Y = 20;
+const boxed = ({ size, lines }) => ({ w: Math.max(130, Math.max(...lines.map(textWidth)) * size + PAD_X * 2), h: lines.length * size * 1.25 + PAD_Y * 2 });
+const n1 = (v) => +v.toFixed(1);
+// A rounded box whose tail leaves the bottom edge between a and b and ends at the tip.
+const outline = (l, t, r, b, [a, c], tip, bend) => {
+  const [L, T, R, B] = [l, t, r, b].map(n1), k = 24;
+  return `M${L + k} ${T}H${R - k}Q${R} ${T} ${R} ${T + k}V${B - k}Q${R} ${B} ${R - k} ${B}H${n1(c)}Q${bend[1].map(n1).join(' ')} ${tip.map(n1).join(' ')}Q${bend[0].map(n1).join(' ')} ${n1(a)} ${B}H${L + k}Q${L} ${B} ${L} ${B - k}V${T + k}Q${L} ${T} ${L + k} ${T}Z`;
+};
+
+// A lone speaker: the bubble goes to the upper left.
+function soloBubble(s, speech) {
+  const { x, scale, feet, base } = stance(s, { speaking: true });
   const mx = x + (s.mouth[0] - 18) * scale - 8, my = base - (feet - s.mouth[1]) * scale;
   const right = Math.min(mx - 6, x - 11.5 * scale), bottom = my - 62;
-  const padX = 26, padY = 20, maxW = right - 20 - padX * 2, maxH = bottom - 16 - padY * 2;
-  // Use the largest type that fits; prefer not to break words until the smallest sizes.
-  let size = 54, lines;
-  for (; ; size -= 2) {
-    lines = wrap(speech, maxW / size);
-    const whole = speech.split(' ').every((w) => CJK.test(w) || textWidth(w) * size <= maxW);
-    if (size <= 14 || (lines.length * size * 1.25 <= maxH && (whole || size <= 20))) break;
-  }
-  const n = (v) => +v.toFixed(1);
-  const w = Math.max(130, Math.max(...lines.map(textWidth)) * size + padX * 2), h = lines.length * size * 1.25 + padY * 2;
-  return { n, mx, my, right, bottom, w, h, lines, size, padX, padY };
+  const text = fit(speech, right - 20 - PAD_X * 2, bottom - 16 - PAD_Y * 2), { w, h } = boxed(text);
+  return { ...text, w, h, x: right - w / 2, y: bottom - h / 2,
+    shape: outline(right - w, bottom - h, right, bottom, [right - 62, right - 24], [mx, my], [[right - 58, my - 14], [right - 18, my - 18]]) };
 }
 
-/** Where the words go, for renderers that draw their own text: centre, and the space available. */
-export function speechLayout(scene) {
-  const { right, bottom, w, h, lines, size, padX, padY } = layout(scene.subject, scene.speech);
-  return { lines, size, x: right - w / 2, y: bottom - h / 2, w: w - padX, h: h - padY };
+// One of two: the bubble goes above its own head, with the tail coming down the gap between them.
+function pairBubble(s, speech, left) {
+  const { x, scale, feet, base } = stance(s, { pair: true });
+  const [px, py] = s.facesRight ? [36 - s.facesRight[0], s.facesRight[1]] : s.mouth;
+  const mx = x + (px - 18) * scale - 8, my = base - (feet - py) * scale;
+  const bottom = Math.min(base - (feet - (s.top ?? 0)) * scale - 14, my - 34), edge = 406, far = W - 16;
+  const text = fit(speech, far - edge - PAD_X * 2, bottom - 14 - PAD_Y * 2), { w, h } = boxed(text);
+  const l = Math.min(Math.max(edge, mx - 64), far - w), a = Math.max(l + 26, Math.min(mx - 24, l + w - 64));
+  const tip = [mx, Math.min(my, bottom + 120)], mid = (bottom + tip[1]) / 2;
+  return { ...text, w, h, left, x: left ? W - l - w / 2 : l + w / 2, y: bottom - h / 2,
+    shape: outline(l, bottom - h, l + w, bottom, [a, a + 36], tip, [[a + 2, mid + 8], [a + 34, mid + 8]]) };
 }
 
-function bubble(s, speech, words) {
-  const { n, mx, my, right, bottom, w, h, lines, size, padY } = layout(s, speech);
-  const l = n(right - w), t = n(bottom - h), R = n(right), B = n(bottom), k = 24;
-  const shape = `M${l + k} ${t}H${R - k}Q${R} ${t} ${R} ${t + k}V${B - k}Q${R} ${B} ${R - k} ${B}Q${R - 18} ${n(my - 18)} ${n(mx)} ${n(my)}Q${R - 58} ${n(my - 14)} ${R - 62} ${B}H${l + k}Q${l} ${B} ${l} ${B - k}V${t + k}Q${l} ${t} ${l + k} ${t}Z`;
-  return path(shape, '#ffffff', 'stroke="#26231e" stroke-width="4" stroke-linejoin="round"') + (!words ? '' :
+const bubbles = ({ subject: first, partner, speech, reply }) => !partner ? (speech ? [soloBubble(first, speech)] : [])
+  : [speech && pairBubble(first, speech, true), reply && pairBubble(partner, reply, false)].filter(Boolean);
+
+/** Where the words go, for renderers that draw their own text: centre of each bubble, and the space available. */
+export const speechLayout = (scene) => bubbles(scene).map(({ lines, size, x, y, w, h }) => ({ lines, size, x, y, w: w - PAD_X, h: h - PAD_Y }));
+
+function drawBubble({ shape, lines, size, x, y, h, left }, words) {
+  const box = path(shape, '#ffffff', 'stroke="#26231e" stroke-width="4" stroke-linejoin="round"');
+  return (left ? mirrored(box) : box) + (!words ? '' :
     `<g font-family="system-ui,'Segoe UI',Roboto,'Noto Sans',Arial,sans-serif" font-weight="600" font-size="${size}" fill="#26231e" text-anchor="middle">` +
-    lines.map((line, i) => `<text x="${n(right - w / 2)}" y="${n(t + padY + size * (0.98 + i * 1.25))}">${escapeXml(line)}</text>`).join('') + '</g>');
+    lines.map((line, i) => `<text x="${n1(x)}" y="${n1(y - h / 2 + PAD_Y + size * (0.98 + i * 1.25))}">${escapeXml(line)}</text>`).join('') + '</g>');
 }
 
 // ---------- environments ----------
@@ -236,17 +261,17 @@ const TOWERS = [[0, 90, 230, '#77889a'], [82, 110, 330, '#5f7286'], [190, 80, 19
 
 // ---------- lighting ----------
 // tint: RGB multipliers for the scene. lamps: circles where a second tint shows instead.
-// aside: how far the light source moves to make room for a speech bubble.
+// aside: how far the light source moves to make room for a speech bubble. between: the same, for two characters.
 const LIGHTS = {
   day: { sky: 0, tint: null },
   sun: { sky: 0.5, to: ['#45aef0', '#e8f7fd'], daylight: true, tint: [1.08, 1.04, 0.93],
-    celestial: () => circle(640, 120, 150, '#fff3b0', 'opacity=".28"') + circle(640, 120, 105, '#ffe98a', 'opacity=".4"') + `<g class="spin" stroke="#ffd23f" stroke-width="9" stroke-linecap="round">${times(12, (i) => `<path d="M640 ${i % 2 ? 44 : 34}V52" transform="rotate(${i * 30} 640 120)"/>`)}</g>` + circle(640, 120, 56, '#ffd23f') + circle(640, 120, 46, '#ffe066') },
+    celestial: () => circle(640, 120, 210, 'url(#sunglow)') + `<g class="spin" stroke="#ffd23f" stroke-width="9" stroke-linecap="round">${times(12, (i) => `<path d="M640 ${i % 2 ? 44 : 34}V52" transform="rotate(${i * 30} 640 120)"/>`)}</g>` + circle(640, 120, 56, '#ffd23f') + circle(640, 120, 46, '#ffe066') },
   night: { sky: 0.82, to: ['#0b1437', '#2c3f78'], dark: true, tint: [0.42, 0.5, 0.82],
     celestial: (r) => stars(r) + path('M668 66A50 50 0 1 0 698 145A42 42 0 1 1 668 66Z', '#fff1b8') },
   sunrise: { sky: 0.75, to: ['#6a5a9c', '#ffb36b'], tint: [1.04, 0.82, 0.72],
-    celestial: () => circle(210, 365, 150, '#ffd27a', 'opacity=".3"') + circle(210, 365, 105, '#ffd27a', 'opacity=".4"') + circle(210, 365, 66, '#fff0b5') },
+    celestial: () => circle(210, 365, 220, 'url(#sunglow)') + circle(210, 365, 66, '#fff0b5') },
   lantern: { sky: 0.85, to: ['#120f2b', '#3a2848'], dark: true, tint: [0.36, 0.33, 0.52], celestial: (r) => stars(r),
-    aside: [130, -50], lamps: [[590, 190, 430, [1.15, 0.86, 0.6]]],
+    aside: [130, -50], between: [-190, -60], lamps: [[590, 190, 430, [1.15, 0.86, 0.6]]],
     front: () => circle(590, 190, 210, 'url(#warm)') + `<g class="sway"><path d="M590 0V132" stroke="#3b2417" stroke-width="4"/>${rect(565, 130, 50, 12, '#3b2417', 'rx="3"')}<ellipse cx="590" cy="190" rx="64" ry="52" fill="#e0352b"/><ellipse cx="590" cy="190" rx="38" ry="52" fill="#ff6a3a"/><ellipse cx="590" cy="190" rx="14" ry="52" fill="#ffc15e"/>${rect(565, 238, 50, 12, '#3b2417', 'rx="3"')}<path d="M590 250V292M582 250V284M598 250V284" stroke="#ffc15e" stroke-width="4"/></g>` },
   disco: { sky: 0.88, to: ['#150a2e', '#4a1c63'], dark: true, tint: [0.42, 0.3, 0.6],
     aside: [190, 0], lamps: [[400, 400, 260, [1.05, 0.85, 1.1]], [130, 480, 170, [1.2, 0.4, 0.9]], [680, 470, 180, [0.4, 1, 1.2]]],
@@ -257,13 +282,15 @@ const LIGHTS = {
     celestial: (r) => stars(r),
     aloft: () => burst(645, 130, 115, '#ff6b81', 0) + burst(150, 120, 95, '#ffd34f', -1.6) + burst(410, 85, 75, '#6fe3ff', -3.1) + burst(745, 300, 60, '#b78bff', -2.3) + burst(270, 250, 55, '#7dffb0', -4) },
   campfire: { sky: 0.85, to: ['#0f1230', '#3b2a48'], dark: true, tint: [0.36, 0.34, 0.54], celestial: (r) => stars(r),
-    lamps: [[170, 480, 520, [1.18, 0.84, 0.56]]],
+    between: [230, 25], lamps: [[170, 480, 520, [1.18, 0.84, 0.56]]],
     front: () => circle(170, 485, 170, 'url(#warm)') + '<g stroke="#5b3a26" stroke-width="17" stroke-linecap="round"><path d="M122 548L218 522M122 522L218 548"/></g><g class="flicker">' + path('M170 425C182 455 214 470 210 505C207 530 190 538 170 538S132 530 130 505C128 482 146 476 150 452C158 462 166 450 170 425Z', '#ff7a2e') + path('M172 462C178 482 196 490 193 512C191 530 182 536 170 536S149 530 148 512C148 498 160 494 162 480C167 486 172 476 172 462Z', '#ffc94d') + '</g>' },
   galaxy: { sky: 0.9, to: ['#060920', '#2b2a5e'], dark: true, tint: [0.42, 0.46, 0.78],
     celestial: (r) => '<g filter="url(#blur)" transform="rotate(-24 400 210)"><ellipse cx="400" cy="210" rx="560" ry="75" fill="#7a6bd0" opacity=".45"/><ellipse cx="400" cy="205" rx="480" ry="34" fill="#e8b8d8" opacity=".5"/><ellipse cx="430" cy="215" rx="260" ry="14" fill="#fff3dc" opacity=".6"/></g>' + stars(r) + stars(r) + `<g transform="rotate(-24 400 210)">${times(110, () => { const x = r(-80, 880); return circle(x, r(150, 270), r(0.6, 2), '#ffffff', `opacity="${r(0.4, 1)}"`); })}</g>` },
   spotlight: { sky: 0.93, to: ['#08080f', '#1a1a26'], dark: true, tint: [0.24, 0.24, 0.33],
-    aside: [170, 0], lamps: [[400, 420, 300, [1.12, 1.08, 1]]],
-    front: () => path('M385 0H415L590 540Q400 610 210 540Z', '#fff6dc', 'opacity=".13"') },
+    aside: [170, 0], lamps: [[400, 420, 300, [1.12, 1.08, 1]]], pairLamps: [[205, 420, 260, [1.12, 1.08, 1]], [595, 420, 260, [1.12, 1.08, 1]]],
+    front: (r, pair) => pair
+      ? path('M385 0H400L360 540Q205 600 50 540Z', '#fff6dc', 'opacity=".13"') + path('M400 0H415L750 540Q595 600 440 540Z', '#fff6dc', 'opacity=".13"')
+      : path('M385 0H415L590 540Q400 610 210 540Z', '#fff6dc', 'opacity=".13"') },
 };
 const burst = (x, y, size, colour, delay) => `<radialGradient id="halo${colour.slice(1)}"><stop stop-color="${colour}" stop-opacity=".4"/><stop offset="1" stop-color="${colour}" stop-opacity="0"/></radialGradient><g class="burst" style="animation-delay:${delay}s" stroke="${colour}" stroke-width="4" stroke-linecap="round">${times(16, (i) => {
   const a = (i / 16) * 2 * Math.PI, at = (k) => `${(x + Math.cos(a) * size * k).toFixed(1)} ${(y + Math.sin(a) * size * k).toFixed(1)}`;
@@ -310,13 +337,13 @@ export function render(scene, { words = true } = {}) {
   // Sunshine turns the sky blue, but only where there is air.
   const skyShift = env.airless && light.daylight ? 0 : light.sky;
   const sky = env.sky.map((c, i) => (skyShift ? mix(c, light.to[i], skyShift) : c));
-  const speaking = Boolean(scene.speech);
-  const [dx, dy] = (speaking && light.aside) || [0, 0];
+  const pair = Boolean(scene.partner), speaking = !pair && Boolean(scene.speech), cast = { pair, speaking };
+  const [dx, dy] = (pair ? light.between : speaking && light.aside) || [0, 0];
   // Lightning lights the scene, but not on top of fireworks: together they could flash too fast to be safe.
   const strikes = Boolean(env.flash && !light.flash);
   // Fireworks go off in front of clouds and buildings, unless they are seen through a window.
   const aloft = light.aloft?.() ?? '';
-  const lamps = (light.lamps ?? []).map(([x, y, ...rest]) => [x + dx, y + dy, ...rest]);
+  const lamps = ((pair && light.pairLamps) || light.lamps || []).map(([x, y, ...rest]) => [x + dx, y + dy, ...rest]);
 
   // Paint a layer in ambient light, then again inside each lamp's pool of light.
   const lit = (id, content) => {
@@ -329,6 +356,7 @@ export function render(scene, { words = true } = {}) {
   };
   const defs = `<linearGradient id="sky" x2="0" y2="1"><stop stop-color="${sky[0]}"/><stop offset=".75" stop-color="${sky[1]}"/></linearGradient>` +
     `<radialGradient id="warm"><stop stop-color="#ffb347" stop-opacity=".6"/><stop offset="1" stop-color="#ffb347" stop-opacity="0"/></radialGradient>` +
+    `<radialGradient id="sunglow"><stop offset=".2" stop-color="#ffe07a" stop-opacity=".85"/><stop offset="1" stop-color="#ffe07a" stop-opacity="0"/></radialGradient>` +
     `<radialGradient id="pool"><stop offset=".25" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>` +
     `<clipPath id="ground"><rect y="${FEET}" width="${W}" height="${H - FEET}"/></clipPath><filter id="blur" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="14"/></filter>` +
     (light.tint ? tintFilter('ambient', light.tint) : '') +
@@ -344,10 +372,10 @@ export function render(scene, { words = true } = {}) {
     lit('back', env.back(r)) +
     (env.glow?.(r, light.dark, strikes) ?? '') +
     (env.indoors ? '' : aloft) +
-    lit('fore', env.ground(r) + subject(scene.subject, envName, speaking) + (env.after?.(r) ?? '')) +
+    lit('fore', env.ground(r) + (pair ? mirrored(subject(scene.subject, envName, cast)) + subject(scene.partner, envName, cast) : subject(scene.subject, envName, cast)) + (env.after?.(r) ?? '')) +
     (env.front ? `<g opacity="${light.dark ? 0.55 : 1}">${env.front(r)}</g>` : '') +
-    (light.front ? `<g transform="translate(${dx} ${dy})">${light.front(r)}</g>` : '') +
-    (speaking ? bubble(scene.subject, scene.speech, words) : '') + '</svg>\n';
+    (light.front ? `<g transform="translate(${dx} ${dy})">${light.front(r, pair)}</g>` : '') +
+    bubbles(scene).map((b) => drawBubble(b, words)).join('') + '</svg>\n';
 }
 
 /** A picture for sentences that do not parse, so a broken <img> still explains itself. */

@@ -2,19 +2,19 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer, request } from 'node:http';
 import { parse, toPath, LEXICON } from './grammar.mjs';
-import { render } from './render.mjs';
+import { render, speechLayout } from './render.mjs';
 import { handle } from './server.mjs';
 
 const of = (role) => LEXICON.filter((x) => x.role === role);
 
 test('order, separators, selectors and aliases all reach one canonical form', () => {
-  for (const s of ['🦊🌧️🏮', '🏮🦊🌧️', '/🌧/🦊/🏮', '🦊+🌧+🏮', '🦊🦊🌧️🏮']) assert.equal(parse(s).canonical, '🦊\u{1F327}🏮');
+  for (const s of ['🦊🌧️🏮', '🏮🦊🌧️', '/🌧/🦊/🏮', '🦊+🌧+🏮']) assert.equal(parse(s).canonical, '🦊\u{1F327}🏮');
   assert.equal(parse('🐶🌛').canonical, '🐕🌙');
   assert.equal(parse('🦊🌧️🏮').words, 'a fox in the rain by lantern light');
 });
 
 test('bad sentences fail with the right status', () => {
-  for (const [s, status] of [['🍕', 404], ['fox', 404], ['🐈‍⬛', 404], ['🌧️', 400], ['', 400], ['🦊🐕', 400], ['🦊🌧️❄️', 400], ['🦊'.repeat(99), 400]]) {
+  for (const [s, status] of [['🍕', 404], ['fox', 404], ['🐈‍⬛', 404], ['🌧️', 400], ['', 400], ['🦊🐕🐈', 400], ['🦊🌧️❄️', 400], ['🦊'.repeat(99), 400]]) {
     assert.throws(() => parse(s), { status }, s);
   }
 });
@@ -30,6 +30,28 @@ test('speech is free text after the marker', () => {
   assert.equal(parse('🦊💬' + '👩‍🚀'.repeat(140)).speech.length, 700);
   assert.throws(() => parse('🦊💬' + 'x'.repeat(141)), { status: 400 });
   assert.throws(() => parse('💬hello'), { status: 400 });
+});
+
+test('two characters talk in order', () => {
+  const s = parse('🌧️🦊🏮🐕/💬Hi / there/💬Hello');
+  assert.deepEqual([s.subject.name, s.partner.name, s.speech, s.reply], ['fox', 'dog', 'Hi / there', 'Hello']);
+  assert.equal(s.canonical, '🦊🐕\u{1F327}🏮/💬Hi / there/💬Hello');
+  assert.equal(s.words, 'a fox and a dog in the rain by lantern light, the fox saying “Hi / there” and the dog saying “Hello”');
+  assert.notEqual(parse('🐕🦊').canonical, parse('🦊🐕').canonical);
+  assert.equal(parse('🦊🦊').words, 'a fox and another fox');
+  const quiet = parse('🦊🐕/💬/💬Hello');
+  assert.deepEqual([quiet.speech, quiet.reply, quiet.canonical], ['', 'Hello', '🦊🐕/💬/💬Hello']);
+  assert.equal(parse('🦊🐕/💬Hi/💬').canonical, '🦊🐕/💬Hi');
+  assert.equal(parse('🦊/💬one/💬two').speech, 'one/💬two'); // links made before there were pairs
+  assert.throws(() => parse('🦊🐕/💬Hi/💬' + 'x'.repeat(141)), { status: 400 });
+});
+
+test('bubbles in a pair stay in their own halves', () => {
+  for (const s of of('subject')) for (const text of ['Hi', 'W'.repeat(140), '漢'.repeat(140), 'some words '.repeat(12)]) {
+    const [left, right] = speechLayout(parse(`${s.emoji}${s.emoji}/💬${text}/💬${text}`));
+    assert.ok(left.x + left.w / 2 < 400 && right.x - right.w / 2 > 400 && right.x + right.w / 2 < 792 && left.x - left.w / 2 > 8, `${s.name} ${text.slice(0, 5)}`);
+    assert.ok(right.y - right.h / 2 >= 8, `${s.name} ${text.slice(0, 5)} top`);
+  }
 });
 
 test('bubbles stay on the canvas for every subject, whatever the text', () => {

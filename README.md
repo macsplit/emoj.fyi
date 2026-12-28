@@ -14,20 +14,22 @@ starts the playground on that scene, so whoever receives it can change it and re
 
 | Part        | Needed   | Choices                                                                                              |
 |-------------|----------|------------------------------------------------------------------------------------------------------|
-| Subject     | yes      | 🦊 🐕 🐈 🐇 🦔 🐢 🦉 🦆 🐧 🐘 🦌 🐿️ 🦖 🐓 🐖 🐄 🐌 🦩 🦚 🤖 🐅 🐆 🐎 🐑 🐐 🐪 🦒 🦛 🦬 🦘 🐊 🦕 🐉 🐁 🦨 🦫 🦭 🐳 🐙 🦀 🐥 🦃 🦢 🦜 🦤 🐝 🦋 🦇 👻 ⛄ |
+| Characters  | 1 or 2   | 🦊 🐕 🐈 🐇 🦔 🐢 🦉 🦆 🐧 🐘 🦌 🐿️ 🦖 🐓 🐖 🐄 🐌 🦩 🦚 🤖 🐅 🐆 🐎 🐑 🐐 🐪 🦒 🦛 🦬 🦘 🐊 🦕 🐉 🐁 🦨 🦫 🦭 🐳 🐙 🦀 🐥 🦃 🦢 🦜 🦤 🐝 🦋 🦇 👻 ⛄ |
 | Environment | optional | 🌧️ ❄️ 🌫️ ⛈️ ☁️ 💨 🌪️ 🏜️ 🌊 🌲 🏙️ 🍂 🌸 🌋 🫧 🪐 🏰 🏠                                                          |
 | Lighting    | optional | ☀️ 🌙 🌅 🏮 🪩 🌈 🎆 🔥 🌌 🔦                                                                                 |
 | Speech      | optional | 💬 followed by up to 140 characters of anything                                                       |
 
-- Each emoji has one fixed role, so order does not matter: `/🏮/🌧️/🦊` redirects to `/🦊🌧️🏮`.
+- Two characters stand left and right in the order given, facing each other: `/🐈🐁🏠/💬Hello lunch/💬Think again`.
+  The second `/💬` is the second character's reply. Leave the first one empty for only the second to speak.
+- Each emoji has one fixed role, so otherwise order does not matter: `/🏮/🌧️/🦊` redirects to `/🦊🌧️🏮`.
 - Everything after 💬 is speech, including emoji and slashes. When typing a URL by hand, percent-encode
   `#`, `%` and any `?` that is not at the end. The playground does this for you.
 - Emoji variation selectors are ignored and left out of URLs, where browsers show them as `%EF%B8%8F`. A few near-synonyms (🐶, 🌛) redirect to the main emoji.
-- An emoji outside the vocabulary gives a 404. A missing subject, or two of the same part, gives a 400.
+- An emoji outside the vocabulary gives a 404. No character, more than two, or two of any other part gives a 400.
   Image URLs return a picture explaining the mistake.
 - The same sentence always draws the same scene, until the code or art changes.
 
-That makes 9,000 full scenes, or 10,450 counting those that leave out the environment or lighting.
+That makes 9,000 full scenes with one character and 450,000 with two, before anyone says anything.
 
 ## URLs
 
@@ -82,7 +84,8 @@ SSH as root. For your own copy, change `PUBLIC_URL` and `PORT` in the unit, and 
 | `art/`        | Subject art                                                    |
 
 To add a subject, put its Twemoji SVG in `art/`, named by codepoint, and add a line to `LEXICON` in `grammar.mjs`.
-Its `mouth` is where the speech bubble points, in the art's 36×36 coordinates. `lift` makes it hover. A new environment or lighting also
+Its `mouth` is where the speech bubble points and `top` is the top of its head, in the art's 36×36 coordinates. If it
+faces right, `facesRight` is the tip of its face. `lift` makes it hover. A new environment or lighting also
 needs an entry in `render.mjs`.
 
 ## Licence

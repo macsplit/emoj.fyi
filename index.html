@@ -26,7 +26,10 @@
   .keys button[aria-pressed=true] { background: var(--on); border-color: var(--ink); }
   .row { display: flex; gap: 8px; margin-top: 6px; }
   input { flex: 1; min-width: 0; padding: 8px 12px; font-size: 18px; }
-  .row + label { display: block; margin-top: 18px; }
+  .row + label, #replying, #replying + label { display: block; margin-top: 18px; }
+  #replying[hidden] { display: none; }
+  .slots { display: flex; gap: 6px; margin-bottom: 4px; }
+  .slots button[aria-pressed=true] { border-color: var(--ink); background: var(--on); }
   a { color: inherit; overflow-wrap: anywhere; }
   footer { margin-top: 36px; padding-top: 14px; border-top: 1px solid var(--line); color: var(--soft); font-size: 14px; }
   p { color: var(--soft); margin: 10px 0 0; }
@@ -42,10 +45,14 @@
     <form id="keyboard"></form>
     <label for="speech"><h2>Speech bubble</h2></label>
     <div class="row"><input id="speech" autocomplete="off" placeholder="Say something"></div>
+    <div id="replying" hidden>
+      <label for="reply"><h2>Reply</h2></label>
+      <div class="row"><input id="reply" autocomplete="off" placeholder="Say something back"></div>
+    </div>
     <label for="typed"><h2>Or type the whole sentence</h2></label>
     <div class="row"><input id="typed" autocomplete="off" spellcheck="false"></div>
     <div class="row"><button id="random">Surprise me</button><button id="copy">Copy link</button></div>
-    <p>Pick one subject. Everything else is optional: press a chosen emoji again to remove it.</p>
+    <p>Pick one or two characters. Everything else is optional: press a chosen emoji again to remove it.</p>
   </section>
 </main>
 <footer>
@@ -59,6 +66,9 @@
   const roles = ['subject', 'environment', 'lighting'];
   let scene = parse('🦊🌧️🏮');
 
+  let slot = 'subject'; // which character the picker is choosing: subject (left) or partner (right)
+  const chosen = (role) => scene[role === 'subject' ? slot : role];
+
   // Show a sentence everywhere except the field being typed in.
   const show = (text, source) => {
     let words, path = toPath(text);
@@ -68,6 +78,7 @@
       path = toPath(scene.canonical);
       words = scene.words;
       if (source !== 'speech') $('speech').value = scene.speech;
+      if (source !== 'reply') $('reply').value = scene.reply;
     } catch (err) { words = err.message; } // the server draws the same message
     if (source !== 'typed') $('typed').value = text;
     $('words').textContent = $('picture').alt = words;
@@ -77,8 +88,13 @@
     $('png').href = location.origin + '/png' + path;
     $('link').href = url;
     $('link').textContent = location.host + '/' + text;
+    $('replying').hidden = !scene.partner;
+    for (const [id, who, label] of [['subject', scene.subject, 'Left'], ['partner', scene.partner, 'Right']]) {
+      $(id).textContent = who ? `${who.emoji} ${label}` : '+ Add a second';
+      $(id).setAttribute('aria-pressed', slot === id);
+    }
     for (const b of document.querySelectorAll('.keys button')) {
-      const on = roles.some((r) => scene[r]?.name === b.title), box = b.parentElement;
+      const on = roles.some((r) => chosen(r)?.name === b.title), box = b.parentElement;
       b.setAttribute('aria-pressed', on);
       // Bring a choice made elsewhere into view, without moving the page.
       if (on && (b.offsetTop < box.scrollTop || b.offsetTop + b.offsetHeight > box.scrollTop + box.clientHeight)) {
@@ -88,27 +104,38 @@
   };
   // After an edit, keep the address bar shareable too.
   const edit = (text, source) => { show(text, source); history.replaceState(null, '', $('link').href); };
-  const update = (source) => edit(roles.map((r) => scene[r]?.emoji ?? '').join('') + '/' + SPEECH + $('speech').value, source);
+  const update = (source) => edit(['subject', 'partner', 'environment', 'lighting'].map((r) => scene[r]?.emoji ?? '').join('') +
+    '/' + SPEECH + $('speech').value + (scene.partner ? '/' + SPEECH + $('reply').value : ''), source);
 
   for (const role of roles) {
     const set = document.createElement('fieldset');
-    set.innerHTML = `<h2>${role[0].toUpperCase() + role.slice(1)}</h2><div class="keys"></div>`;
+    set.innerHTML = role === 'subject'
+      ? '<h2>Characters</h2><div class="slots"><button type="button" id="subject"></button><button type="button" id="partner"></button></div><div class="keys"></div>'
+      : `<h2>${role[0].toUpperCase() + role.slice(1)}</h2><div class="keys"></div>`;
     for (const entry of LEXICON.filter((x) => x.role === role)) {
       const b = document.createElement('button');
       Object.assign(b, { type: 'button', title: entry.name, textContent: entry.emoji });
       b.setAttribute('aria-label', entry.name);
-      b.onclick = () => { scene[role] = scene[role] === entry && role !== 'subject' ? undefined : entry; update(); };
+      b.onclick = () => {
+        const place = role === 'subject' ? slot : role;
+        scene[place] = scene[place] === entry && place !== 'subject' ? undefined : entry;
+        update();
+      };
       set.lastChild.append(b);
     }
     $('keyboard').append(set);
   }
-  $('speech').maxLength = MAX_SPEECH;
+  for (const id of ['subject', 'partner']) $(id).onclick = () => { slot = id; show($('typed').value); };
+  $('speech').maxLength = $('reply').maxLength = MAX_SPEECH;
   let timer;
   const soon = (f) => { clearTimeout(timer); timer = setTimeout(f, 150); };
-  $('speech').oninput = () => soon(() => update('speech'));
+  for (const id of ['speech', 'reply']) $(id).oninput = () => soon(() => update(id));
   $('typed').oninput = () => soon(() => { if ($('typed').value.trim()) edit($('typed').value.trim(), 'typed'); });
   $('random').onclick = () => {
-    for (const role of roles) { const all = LEXICON.filter((x) => x.role === role); scene[role] = all[Math.floor(Math.random() * all.length)]; }
+    for (const role of [...roles, ...(scene.partner ? ['partner'] : [])]) {
+      const all = LEXICON.filter((x) => x.role === (role === 'partner' ? 'subject' : role));
+      scene[role] = all[Math.floor(Math.random() * all.length)];
+    }
     update();
   };
   $('copy').onclick = async () => {
