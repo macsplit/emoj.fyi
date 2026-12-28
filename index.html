@@ -26,6 +26,7 @@
   input { flex: 1; min-width: 0; padding: 8px 12px; font-size: 18px; }
   .row + label { display: block; margin-top: 18px; }
   a { color: inherit; overflow-wrap: anywhere; }
+  footer { margin-top: 36px; padding-top: 14px; border-top: 1px solid var(--line); color: var(--soft); font-size: 14px; }
   p { color: var(--soft); margin: 10px 0 0; }
 </style>
 <main>
@@ -45,6 +46,11 @@
     <p>Pick one subject. Everything else is optional: press a chosen emoji again to remove it.</p>
   </section>
 </main>
+<footer>
+  <a href="https://github.com/macsplit/emoj.fyi">Source code on GitHub</a>.
+  Animals and robot from <a href="https://github.com/jdecked/twemoji">Twemoji</a>, © Twitter, Inc and other contributors,
+  <a href="https://creativecommons.org/licenses/by/4.0/">CC-BY 4.0</a>, some with added bodies.
+</footer>
 <script type="module">
   import { LEXICON, MAX_SPEECH, SPEECH, parse, toPath } from '/grammar.mjs';
   const $ = (id) => document.getElementById(id);
