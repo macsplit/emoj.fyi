@@ -52,7 +52,7 @@ test('speech reaches the picture and survives a reload', async ({ page }) => {
   await expect.poll(() => decodeURIComponent(path(page))).toBe('/🦊🌧🏮/💬Ready? 50% & #1 / 🎉');
   await page.reload();
   await expect(page.getByLabel('Speech bubble')).toHaveValue('Ready? 50% & #1 / 🎉');
-  await expect.poll(() => page.locator('#picture').evaluate((i) => i.complete && i.naturalWidth)).toBe(800);
+  await expect(page.locator('#picture svg').first()).toBeVisible();
 });
 
 test('a typed sentence selects its keys, and mistakes are explained', async ({ page }) => {
@@ -125,4 +125,15 @@ for (const strict of [false, true]) test(`other ${strict ? 'strictly isolated ' 
   other.closeAllConnections();
   other.close();
   expect(results).toEqual([true, true, true, true, true, true]);
+});
+
+test('the picture moves, still moves after a change, and respects reduced motion', async ({ page }) => {
+  const running = () => page.locator('#picture').evaluate((p) => p.shadowRoot.getAnimations().filter((a) => a.playState === 'running').length);
+  await page.goto('/' + encodeURIComponent('🦊🌧'));
+  await expect.poll(running).toBeGreaterThan(0);
+  await key(page, 'snow').click();
+  await expect(page.locator('#picture .snow').first()).toBeAttached();
+  await expect.poll(running).toBeGreaterThan(0);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect.poll(running).toBe(0);
 });
