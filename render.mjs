@@ -293,7 +293,7 @@ const STYLE = `<style>
 @keyframes flash{0%,100%{opacity:.04}9%{opacity:.65}19%{opacity:.1}29%{opacity:.35}37%{opacity:.1}47%{opacity:.45}54%{opacity:.18}63%{opacity:.38}69%{opacity:.18}78%{opacity:.55}}
 @keyframes burst{0%{transform:scale(.1);opacity:0}8%{opacity:1}35%{transform:scale(1);opacity:1}75%,100%{transform:translateY(14px) scale(1.12);opacity:0}}
 @keyframes flicker{from{transform:scale(1,.94)}to{transform:scale(.95,1.06)}}
-@keyframes bolt{0%,60%,100%{opacity:.25}75%{opacity:1}}
+@keyframes bolt{0%,62%,82%,100%{opacity:0}64%{opacity:1}67%{opacity:.35}70%{opacity:1}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
 </style>`;
 
