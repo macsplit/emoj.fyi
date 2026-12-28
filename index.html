@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Emoji grammar</title>
+<style>
+  :root { color-scheme: light dark; --bg: #f4f1ea; --ink: #26231e; --soft: #6b655a; --line: #d5cebf; --on: #ffd983; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #1d1f24; --ink: #eeeae1; --soft: #a49e92; --line: #3d4048; --on: #7a5a17; } }
+  * { box-sizing: border-box; }
+  body { margin: 0 auto; padding: 24px 16px 40px; max-width: 1180px; background: var(--bg); color: var(--ink); font: 16px/1.5 system-ui, sans-serif; }
+  main { display: grid; gap: 28px; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); align-items: start; }
+  @media (max-width: 820px) { main { grid-template-columns: minmax(0, 1fr); } }
+  img { display: block; width: 100%; aspect-ratio: 4 / 3; border-radius: 10px; background: var(--line); }
+  h1 { margin: 14px 0 0; overflow-wrap: anywhere; font: 600 clamp(22px, 3vw, 32px)/1.25 Georgia, serif; }
+  h1::first-letter { text-transform: uppercase; }
+  h2 { margin: 0 0 6px; font-size: 15px; font-weight: 600; }
+  fieldset { border: 0; margin: 0 0 20px; padding: 0; }
+  .keys { display: flex; flex-wrap: wrap; gap: 6px; }
+  button, input { font: inherit; color: inherit; background: transparent; border: 1px solid var(--line); border-radius: 8px; }
+  button { cursor: pointer; padding: 8px 14px; }
+  button:hover { border-color: var(--soft); }
+  :focus-visible { outline: 3px solid #3b88c3; outline-offset: 2px; }
+  .keys button { width: 48px; height: 48px; padding: 0; font-size: 26px; line-height: 1; }
+  .keys button[aria-pressed=true] { background: var(--on); border-color: var(--ink); }
+  .row { display: flex; gap: 8px; margin-top: 6px; }
+  input { flex: 1; min-width: 0; padding: 8px 12px; font-size: 18px; }
+  .row + label { display: block; margin-top: 18px; }
+  a { color: inherit; overflow-wrap: anywhere; }
+  p { color: var(--soft); margin: 10px 0 0; }
+</style>
+<main>
+  <section>
+    <img id="picture" alt="">
+    <h1 id="words" aria-live="polite"></h1>
+    <p><a id="link"></a></p>
+    <p><a id="png">Open as PNG</a></p>
+  </section>
+  <section>
+    <form id="keyboard"></form>
+    <label for="speech"><h2>Speech bubble</h2></label>
+    <div class="row"><input id="speech" autocomplete="off" placeholder="Say something"></div>
+    <label for="typed"><h2>Or type the whole sentence</h2></label>
+    <div class="row"><input id="typed" autocomplete="off" spellcheck="false"></div>
+    <div class="row"><button id="random">Surprise me</button><button id="copy">Copy link</button></div>
+    <p>Pick one subject. Everything else is optional: press a chosen emoji again to remove it.</p>
+  </section>
+</main>
+<script type="module">
+  import { LEXICON, MAX_SPEECH, SPEECH, parse, toPath } from '/grammar.mjs';
+  const $ = (id) => document.getElementById(id);
+  const roles = ['subject', 'environment', 'lighting'];
+  let scene = parse('🦊🌧️🏮');
+
+  // Show a sentence everywhere except the field being typed in.
+  const show = (text, source) => {
+    let words;
+    try {
+      scene = parse(text);
+      text = scene.canonical;
+      words = scene.words;
+      if (source !== 'speech') $('speech').value = scene.speech;
+    } catch (err) { words = err.message; } // the server draws the same message
+    if (source !== 'typed') $('typed').value = text;
+    $('words').textContent = $('picture').alt = words;
+    const url = location.origin + toPath(text), image = location.origin + '/svg' + toPath(text);
+    if ($('picture').src !== image) $('picture').src = image;
+    $('png').href = location.origin + '/png' + toPath(text);
+    $('link').href = url;
+    $('link').textContent = location.host + '/' + text;
+    for (const b of document.querySelectorAll('.keys button')) b.setAttribute('aria-pressed', roles.some((r) => scene[r]?.name === b.title));
+  };
+  // After an edit, keep the address bar shareable too.
+  const edit = (text, source) => { show(text, source); history.replaceState(null, '', $('link').href); };
+  const update = (source) => edit(roles.map((r) => scene[r]?.emoji ?? '').join('') + '/' + SPEECH + $('speech').value, source);
+
+  for (const role of roles) {
+    const set = document.createElement('fieldset');
+    set.innerHTML = `<h2>${role[0].toUpperCase() + role.slice(1)}</h2><div class="keys"></div>`;
+    for (const entry of LEXICON.filter((x) => x.role === role)) {
+      const b = document.createElement('button');
+      Object.assign(b, { type: 'button', title: entry.name, textContent: entry.emoji });
+      b.setAttribute('aria-label', entry.name);
+      b.onclick = () => { scene[role] = scene[role] === entry && role !== 'subject' ? undefined : entry; update(); };
+      set.lastChild.append(b);
+    }
+    $('keyboard').append(set);
+  }
+  $('speech').maxLength = MAX_SPEECH;
+  let timer;
+  const soon = (f) => { clearTimeout(timer); timer = setTimeout(f, 150); };
+  $('speech').oninput = () => soon(() => update('speech'));
+  $('typed').oninput = () => soon(() => { if ($('typed').value.trim()) edit($('typed').value.trim(), 'typed'); });
+  $('random').onclick = () => {
+    for (const role of roles) { const all = LEXICON.filter((x) => x.role === role); scene[role] = all[Math.floor(Math.random() * all.length)]; }
+    update();
+  };
+  $('copy').onclick = async () => {
+    try { await navigator.clipboard.writeText($('link').href); $('copy').textContent = 'Copied'; }
+    catch { $('copy').textContent = 'Copy failed'; }
+    setTimeout(() => { $('copy').textContent = 'Copy link'; }, 1500);
+  };
+  let start = '';
+  try { start = decodeURIComponent(location.pathname.slice(1)); } catch { start = '\uFFFD'; }
+  show(start || '🦊🌧️🏮/💬Ship it on Friday?');
+</script>
+</html>

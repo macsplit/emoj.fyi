@@ -1,0 +1,89 @@
+# Emoji grammar
+
+A tiny visual language where a URL is a sentence, and every valid sentence is a picture.
+Try it at **[emoj.fyi](https://emoj.fyi)**.
+
+![A fox in the rain by lantern light, saying "Ship it on Friday?"](docs/example.png)
+
+    https://emoj.fyi/🦊🌧️🏮/💬Ship it on Friday?
+
+Pasted into a chat app, a link like that is designed to preview as the picture. Opened in a browser, it
+starts the playground on that scene, so whoever receives it can change it and reply with their own.
+
+## The language
+
+| Part        | Needed   | Choices                                        |
+|-------------|----------|------------------------------------------------|
+| Subject     | yes      | 🦊 🐕 🐈 🐇 🦔 🐢 🦉 🦆 🐧 🐘 🦌 🐿️ 🦖 🐓 🐖 🐄 🐌 🦩 🦚 🤖       |
+| Environment | optional | 🌧️ ❄️ 🌫️ ⛈️ 🏜️ 🌊 🌲 🏙️                          |
+| Lighting    | optional | 🌙 🌅 🏮 🪩 🌈                                      |
+| Speech      | optional | 💬 followed by up to 140 characters of anything |
+
+- Each emoji has one fixed role, so order does not matter: `/🏮/🌧️/🦊` redirects to `/🦊🌧️🏮`.
+- Everything after 💬 is speech, including emoji and slashes. When typing a URL by hand, percent-encode
+  `#`, `%` and any `?` that is not at the end. The playground does this for you.
+- Emoji variation selectors are ignored, and a few near-synonyms (🐶, 🌛) redirect to the main emoji.
+- An emoji outside the vocabulary gives a 404. A missing subject, or two of the same part, gives a 400.
+  Image URLs return a picture explaining the mistake.
+- The same sentence always draws the same scene, until the code or art changes.
+
+That makes 800 full scenes, or 1,080 counting those that leave out the environment or lighting.
+
+## URLs
+
+| URL         | Returns                                                               |
+|-------------|-----------------------------------------------------------------------|
+| `/🦊🌧️🏮`     | An animated SVG inside an `<img>`; otherwise a page with preview tags |
+| `/svg/🦊🌧️🏮` | Always the animated SVG                                               |
+| `/png/🦊🌧️🏮` | Always a still 1200×900 PNG                                           |
+
+## Run it
+
+Needs Node 20 or later.
+
+    npm install
+    npm start        # http://127.0.0.1:8033/
+    npm test
+
+| Variable     | Default            | Purpose                                                  |
+|--------------|--------------------|----------------------------------------------------------|
+| `PORT`       | `8033`             | Port to listen on                                        |
+| `HOST`       | `127.0.0.1`        | Address to listen on                                     |
+| `PUBLIC_URL` | the request's host | Base of the image links in previews; set it when hosting |
+
+PNG text uses the machine's own fonts. On Debian or Ubuntu, this covers most scripts and emoji:
+
+    apt install fontconfig fonts-noto-core fonts-noto-cjk fonts-noto-color-emoji
+
+## Hosting
+
+`emoj.service` is the systemd unit behind emoj.fyi, and `./deploy.sh [ssh-host]` installs or updates it over
+SSH as root. For your own copy, change `PUBLIC_URL` and `PORT` in the unit, and the port in `deploy.sh`.
+
+- Each client can request 30 new PNGs a minute, drawn one at a time. Clients are told apart by Cloudflare's
+  `cf-connecting-ip` header, so keep the app on localhost behind Cloudflare, or change `clientOf` in `limit.mjs`.
+- Scenes are marked `noindex`, but **nothing filters what the bubbles say**.
+
+## Code
+
+| File          | Purpose                                                        |
+|---------------|----------------------------------------------------------------|
+| `grammar.mjs` | Vocabulary, parser and canonical form; shared with the browser |
+| `render.mjs`  | Draws a scene as layered SVG                                   |
+| `png.mjs`     | Turns a scene into a PNG, with a small in-memory cache         |
+| `limit.mjs`   | Rate limit for new PNGs                                        |
+| `server.mjs`  | HTTP routes and preview tags                                   |
+| `index.html`  | Playground                                                     |
+| `art/`        | Subject art                                                    |
+
+To add a subject, put its Twemoji SVG in `art/`, named by codepoint, and add a line to `LEXICON` in `grammar.mjs`.
+Its `mouth` is where the speech bubble points, in the art's 36×36 coordinates. A new environment or lighting also
+needs an entry in `render.mjs`.
+
+## Licence
+
+The code is under the [MIT licence](LICENSE).
+
+The subject art in `art/` is from [Twemoji](https://github.com/jdecked/twemoji) 15.1.0, © Twitter, Inc and other
+contributors, under [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/) (see `art/LICENSE-GRAPHICS`).
+The fox, deer and robot have added bodies. Pictures made with it need that credit too.

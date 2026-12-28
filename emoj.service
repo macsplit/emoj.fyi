@@ -1,0 +1,23 @@
+[Unit]
+Description=emoj.fyi emoji grammar image server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/bin/node /opt/emoj/server.mjs
+Environment=NODE_ENV=production HOST=127.0.0.1 PORT=8031 PUBLIC_URL=https://emoj.fyi
+Restart=always
+RestartSec=2
+DynamicUser=yes
+CacheDirectory=emoj
+Environment=XDG_CACHE_HOME=/var/cache/emoj
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+MemoryMax=350M
+CPUWeight=50
+
+[Install]
+WantedBy=multi-user.target
