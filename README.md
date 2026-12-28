@@ -12,12 +12,12 @@ starts the playground on that scene, so whoever receives it can change it and re
 
 ## The language
 
-| Part        | Needed   | Choices                                        |
-|-------------|----------|------------------------------------------------|
-| Subject     | yes      | 🦊 🐕 🐈 🐇 🦔 🐢 🦉 🦆 🐧 🐘 🦌 🐿️ 🦖 🐓 🐖 🐄 🐌 🦩 🦚 🤖       |
-| Environment | optional | 🌧️ ❄️ 🌫️ ⛈️ 🏜️ 🌊 🌲 🏙️                          |
-| Lighting    | optional | 🌙 🌅 🏮 🪩 🌈                                      |
-| Speech      | optional | 💬 followed by up to 140 characters of anything |
+| Part        | Needed   | Choices                                                                                              |
+|-------------|----------|------------------------------------------------------------------------------------------------------|
+| Subject     | yes      | 🦊 🐕 🐈 🐇 🦔 🐢 🦉 🦆 🐧 🐘 🦌 🐿️ 🦖 🐓 🐖 🐄 🐌 🦩 🦚 🤖 🐅 🐆 🐎 🐑 🐐 🐪 🦒 🦛 🦬 🦘 🐊 🦕 🐉 🐁 🦨 🦫 🦭 🐳 🐙 🦀 🐥 🦃 🦢 🦜 🦤 🐝 🦋 🦇 👻 ⛄ |
+| Environment | optional | 🌧️ ❄️ 🌫️ ⛈️ 🏜️ 🌊 🌲 🏙️ 🍂 🌸 🌋 🫧 🪐 🏰 🏠                                                                  |
+| Lighting    | optional | 🌙 🌅 🏮 🪩 🌈 🎆 🔥 🌌 🔦                                                                                    |
+| Speech      | optional | 💬 followed by up to 140 characters of anything                                                       |
 
 - Each emoji has one fixed role, so order does not matter: `/🏮/🌧️/🦊` redirects to `/🦊🌧️🏮`.
 - Everything after 💬 is speech, including emoji and slashes. When typing a URL by hand, percent-encode
@@ -27,7 +27,7 @@ starts the playground on that scene, so whoever receives it can change it and re
   Image URLs return a picture explaining the mistake.
 - The same sentence always draws the same scene, until the code or art changes.
 
-That makes 800 full scenes, or 1,080 counting those that leave out the environment or lighting.
+That makes 6,750 full scenes, or 8,000 counting those that leave out the environment or lighting.
 
 ## URLs
 
@@ -77,7 +77,7 @@ SSH as root. For your own copy, change `PUBLIC_URL` and `PORT` in the unit, and 
 | `art/`        | Subject art                                                    |
 
 To add a subject, put its Twemoji SVG in `art/`, named by codepoint, and add a line to `LEXICON` in `grammar.mjs`.
-Its `mouth` is where the speech bubble points, in the art's 36×36 coordinates. A new environment or lighting also
+Its `mouth` is where the speech bubble points, in the art's 36×36 coordinates. `lift` makes it hover. A new environment or lighting also
 needs an entry in `render.mjs`.
 
 ## Licence

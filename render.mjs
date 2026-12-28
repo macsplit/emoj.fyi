@@ -63,13 +63,13 @@ const BODIES = {
 // A speaking subject stands to the right, and giants shrink a little, to leave room for the bubble.
 function stance(s, speaking) {
   const size = s.size ?? 1;
-  return { x: speaking ? 570 : 400, scale: 7.4 * (speaking ? Math.min(size, 1.1) : size), feet: s.feet ?? 36 };
+  return { x: speaking ? 570 : 400, scale: 7.4 * (speaking ? Math.min(size, 1.1) : size), feet: s.feet ?? 36, base: FEET - (s.lift ?? 0) };
 }
 
 function subject(s, environment, speaking) {
-  const { x, scale, feet } = stance(s, speaking);
+  const { x, scale, feet, base } = stance(s, speaking);
   const body = BODIES[s.name] ? BODIES[s.name](art(s.emoji)) : art(s.emoji);
-  const place = (sy) => `translate(${x - 18 * scale} ${FEET - sy * feet * scale}) scale(${scale} ${sy * scale})`;
+  const place = (sy) => `translate(${x - 18 * scale} ${sy > 0 ? base - feet * scale : 2 * FEET - base + feet * scale}) scale(${scale} ${sy * scale})`;
   if (environment === 'sea') return `<g class="bob"><g transform="${place(1)}">${body}</g></g>`;
   const wet = environment === 'rain' || environment === 'storm';
   return `<ellipse cx="${x}" cy="${FEET}" rx="${16 * scale}" ry="${2.2 * scale}" fill="${wet ? '#8fb0c4' : '#000'}" opacity="${wet ? 0.65 : 0.2}"/>` +
@@ -106,8 +106,8 @@ function wrap(text, limit) {
 }
 
 function layout(s, speech) {
-  const { x, scale, feet } = stance(s, true);
-  const mx = x + (s.mouth[0] - 18) * scale - 8, my = FEET - (feet - s.mouth[1]) * scale;
+  const { x, scale, feet, base } = stance(s, true);
+  const mx = x + (s.mouth[0] - 18) * scale - 8, my = base - (feet - s.mouth[1]) * scale;
   const right = Math.min(mx - 6, x - 11.5 * scale), bottom = my - 62;
   const padX = 26, padY = 20, maxW = right - 20 - padX * 2, maxH = bottom - 16 - padY * 2;
   // Use the largest type that fits; prefer not to break words until the smallest sizes.
@@ -149,7 +149,44 @@ const rain = (r, n) => `<g class="rain" stroke="#d7ecfa" stroke-width="2.5" stro
 })}</g>`;
 const rainClouds = (c) => cloud(60, 70, 1.5, c) + cloud(330, 40, 1.7, mix(c, '#ffffff', 0.12)) + cloud(610, 75, 1.5, c);
 
+const leafy = (x, y, s, leaf) => path(`M${x - 9 * s} ${y}L${x - 5 * s} ${y - 90 * s}H${x + 5 * s}L${x + 9 * s} ${y}Z`, '#6b4a35') +
+  [[-34, -95, 36], [34, -98, 38], [0, -135, 46], [0, -92, 40]].map(([a, b, c]) => circle(x + a * s, y + b * s, c * s, leaf)).join('');
+const groves = (r, far, near) => times(8, (i) => leafy(20 + i * 110, HORIZON + 5, r(0.8, 1.1), far[i % far.length])) + times(5, (i) => leafy(60 + i * 175, HORIZON + 32, r(1.2, 1.6), near[i % near.length]));
+const petal = (x, y, s, a, fill) => `<ellipse cx="${x}" cy="${y}" rx="${s}" ry="${s / 2}" fill="${fill}" transform="rotate(${a} ${x} ${y})"/>`;
+const litter = (r, n, colours) => times(n, (i) => petal(r(0, 800), r(480, 595), r(4, 9), r(-40, 40), colours[i % colours.length]));
+// Like rain, falling and rising things are drawn twice, one screen apart, so their loops are seamless.
+const falling = (r, n, colours) => `<g class="snow">${times(n, (i) => { const x = r(0, 800), y = r(0, 600), s = r(4, 9), a = r(0, 180), c = colours[i % colours.length]; return petal(x, y, s, a, c) + petal(x, y - 600, s, a, c); })}</g>`;
+const rising = (r, n, more) => `<g class="rise" ${more}>${times(n, () => { const x = r(0, 800), y = r(0, 600), s = r(2, 9); return `<circle cx="${x}" cy="${y}" r="${s}"/><circle cx="${x}" cy="${y + 600}" r="${s}"/>`; })}</g>`;
+const AUTUMN = ['#d9622b', '#e8963a', '#b8442c', '#e3b23c'], PINK = ['#f7b6cd', '#fbd3e0', '#f29bbb'];
+const archWindow = (x, y, dark) => path(`M${x} ${y}v-20a8 8 0 0 1 16 0v20Z`, dark ? '#ffd983' : '#4d5566');
+
 const ENVIRONMENTS = {
+  autumn: { sky: ['#8fc3dc', '#fbe9cf'], back: (r) => hill(HORIZON - 20, 60, '#d2a45c') + groves(r, ['#e3b06a', '#dc9a63'], AUTUMN),
+    ground: (r) => hill(HORIZON + 30, 18, '#a87b3e') + litter(r, 45, AUTUMN), front: (r) => falling(r, 26, AUTUMN) },
+  blossom: { sky: ['#a4d6f0', '#fdeaf1'], back: (r) => hill(HORIZON - 20, 60, '#b4d99a') + groves(r, ['#f9d5e1', '#f6c6d6'], PINK),
+    ground: (r) => hill(HORIZON + 30, 18, '#86bd66') + litter(r, 45, PINK), front: (r) => falling(r, 34, PINK) },
+  volcano: { sky: ['#4b3541', '#dd8657'], back: () => cloud(290, 95, 1.5, '#54434a') + cloud(400, 45, 1.3, '#645057') + path('M90 440L330 165Q400 195 470 165L720 440Z', '#5b4246') + path('M470 165L720 440H560L440 180Z', '#4a3539'),
+    glow: () => '<g class="pulse">' + path('M330 165Q400 195 470 165Q400 148 330 165Z', '#ffd05a') + path('M385 181Q372 250 392 300T372 440H412Q428 350 408 300T412 182Z', '#ff7a2e') + path('M440 176Q462 240 498 290T540 440H562Q540 340 512 285T452 173Z', '#ff9a3c') + '</g>',
+    ground: () => hill(HORIZON + 15, 20, '#3a2e33') + '<g fill="none" stroke="#ff7a2e" stroke-width="5" stroke-linecap="round"><path d="M30 500L90 520L130 505L200 540M640 480L690 505L770 495M690 505L720 560M250 590L330 570L380 588"/></g>',
+    front: (r) => rising(r, 28, 'fill="#ffb14a" opacity=".75"') },
+  underwater: { sky: ['#4fc0de', '#0f5a86'],
+    back: () => `<g fill="#ffffff" opacity=".1">${path('M120 0H220L60 600H-120Z', '#ffffff')}${path('M360 0H430L370 600H210Z', '#ffffff')}${path('M600 0H720L760 600H560Z', '#ffffff')}</g>` + hill(HORIZON - 10, 70, '#1f7399'),
+    ground: (r) => hill(HORIZON + 45, 22, '#d9c48f') + [[60, 1.2], [135, 0.8], [735, 1.3], [668, 0.7]].map(([x, s]) => [0, 24, 48].map((d, i) => `<path d="M${x + d * s} 530q${-22 * s} ${-35 * s} 0 ${-70 * s}t0 ${-60 * s - i * 14}" fill="none" stroke="${['#2f8f5b', '#3fa86c', '#27794d'][i]}" stroke-width="${11 * s}" stroke-linecap="round"/>`).join('')).join('') + times(12, () => `<ellipse cx="${r(0, 800)}" cy="${r(500, 590)}" rx="${r(5, 13)}" ry="${r(3, 6)}" fill="#bfa873"/>`),
+    front: (r) => rising(r, 30, 'fill="#ffffff" fill-opacity=".2" stroke="#ffffff" stroke-width="2" opacity=".7"') },
+  space: { sky: ['#070b22', '#23235a'], back: (r) => stars(r) + stars(r) + circle(180, 150, 72, '#e0a36a') + path('M112 128Q180 150 248 128L251 146Q180 170 109 146Z', '#c98550') + '<path d="M113 176C40 205 40 215 90 205C160 190 290 140 312 112C322 98 290 102 246 122" fill="none" stroke="#f0d5a8" stroke-width="11" stroke-linecap="round"/>' + circle(480, 90, 20, '#7fb4d8'),
+    ground: () => hill(HORIZON + 20, 26, '#a5a8b5') + [[120, 510, 62], [300, 575, 48], [690, 500, 55], [610, 578, 38]].map(([x, y, w]) => `<ellipse cx="${x}" cy="${y}" rx="${w}" ry="${w / 4}" fill="#868a9a"/><ellipse cx="${x}" cy="${y + 4}" rx="${w * 0.85}" ry="${w / 5.5}" fill="#959aa9"/>`).join('') },
+  castle: { sky: ['#7cc0ea', '#e6f3f5'], back: () => cloud(40, 90, 0.8, '#ffffff') + hill(HORIZON - 25, 50, '#93c47d') + CASTLE.map(([x, w, h, roof]) => {
+      const top = 430 - h;
+      return rect(x, top, w, h + 20, '#b9bcc9') + rect(x + w * 0.72, top, w * 0.28, h + 20, '#a3a7b7') + (roof ? path(`M${x - 10} ${top}L${x + w / 2} ${top - 85}L${x + w + 10} ${top}Z`, '#a8475a') + path(`M${x + w / 2} ${top - 115}l30 10l-30 11Z`, '#ffcc4d') + rect(x + w / 2 - 1.5, top - 115, 3, 34, '#6b5b4b') : times(Math.floor(w / 28), (i) => rect(x + i * 28, top - 14, 16, 15, '#b9bcc9')));
+    }).join('') + path('M370 450V385a30 34 0 0 1 60 0V450Z', '#5b4636'),
+    glow: (r, dark) => [[213, 285], [213, 350], [571, 285], [571, 350], [392, 235], [310, 370], [475, 370]].map(([x, y]) => archWindow(x, y, dark)).join(''),
+    ground: () => hill(HORIZON + 25, 18, '#74b05a') + path('M372 440H428Q440 520 560 600H240Q360 520 372 440Z', '#d9c39a') },
+  home: { sky: ['#8fd0f2', '#e2f4fb'], indoors: true,
+    // The wall has a real hole for the window, so whatever is in the sky shows through it.
+    back: () => '<path fill-rule="evenodd" fill="#e9cfae" d="M0 0H800V470H0ZM525 50V260H765V50Z"/>' + times(9, (i) => rect(20 + i * 96, 0, 5, i > 4 && i < 8 ? 40 : 462, '#e2c49e')) + '<path d="M525 50H765V260H525ZM645 50V260M525 155H765" fill="none" stroke="#fbf6ec" stroke-width="12"/>' + rect(508, 260, 274, 14, '#fbf6ec') +
+      rect(95, 85, 150, 110, '#8a5a3c') + rect(107, 97, 126, 86, '#a9d5e8') + path('M107 183L150 130L180 160L200 142L233 183Z', '#6fa36b') +
+      rect(0, 448, 800, 22, '#fbf6ec') + rect(40, 350, 130, 14, '#8a5a3c') + rect(52, 364, 10, 100, '#8a5a3c') + rect(148, 364, 10, 100, '#8a5a3c') + path('M82 350L88 312H122L128 350Z', '#d9694f') + path('M105 312C70 300 78 262 84 250C98 268 104 285 105 312C106 280 116 262 132 248C138 280 128 302 105 312Z', '#5c9b5a'),
+    ground: () => rect(0, 470, 800, 130, '#b87f52') + times(4, (i) => rect(0, 498 + i * 30, 800, 3, '#a16c43')) + '<ellipse cx="400" cy="535" rx="330" ry="46" fill="#c9566b"/><ellipse cx="400" cy="535" rx="292" ry="37" fill="none" stroke="#f3d9b5" stroke-width="6"/>' },
   meadow: { sky: ['#6ec3f0', '#dff4fd'],
     back: () => cloud(110, 130, 0.9, '#ffffff') + cloud(560, 95, 0.7, '#ffffff') + hill(HORIZON - 10, 60, '#8cc665'),
     ground: (r) => hill(HORIZON + 30, 24, '#6fae4c') + times(26, () => { const x = r(0, 800), y = r(490, 590); return path(`M${x} ${y}l-5 -13l7 9l3 -13l3 13l7 -8l-6 12Z`, '#5a9a3c'); }) },
@@ -177,6 +214,7 @@ const ENVIRONMENTS = {
     glow: (r, dark) => TOWERS.map(([x, w, h]) => { let s = ''; for (let a = x + 12; a < x + w - 16; a += 24) for (let b = HORIZON + 56 - h; b < HORIZON; b += 32) s += rect(a, b, 11, 16, dark ? (r() > 0.45 ? '#ffd983' : '#2c3350') : '#c8dfee'); return s; }).join(''),
     ground: () => rect(0, HORIZON + 40, W, 140, '#a9b0b5') + rect(0, HORIZON + 40, W, 9, '#ccd2d6') + rect(0, 560, W, 40, '#4b5358') + times(6, (i) => rect(30 + i * 140, 578, 70, 5, '#f3e9c0')) },
 };
+const CASTLE = [[290, 220, 100, false], [190, 62, 190, true], [548, 62, 190, true], [365, 70, 230, true]];
 const TOWERS = [[0, 90, 230, '#77889a'], [82, 110, 330, '#5f7286'], [190, 80, 190, '#8797a6'], [268, 120, 280, '#6b7d90'], [386, 90, 215, '#7e8fa0'], [474, 110, 350, '#5a6c80'], [582, 88, 240, '#8494a3'], [668, 132, 300, '#677a8d']];
 
 // ---------- lighting ----------
@@ -196,7 +234,22 @@ const LIGHTS = {
     front: () => `<g class="beams" opacity=".2">${[['#ff4fa3', 60], ['#ffe04f', 28], ['#4ff0ff', -28], ['#8d6bff', -60]].map(([c, a]) => `<path d="M400 95L340 760H460Z" fill="${c}" transform="rotate(${a} 400 95)"/>`).join('')}</g><path d="M400 0V50" stroke="#ccd6dd" stroke-width="4"/><clipPath id="ball"><circle cx="400" cy="95" r="48"/></clipPath><g clip-path="url(#ball)">${times(64, (i) => rect(352 + (i % 8) * 12, 47 + Math.floor(i / 8) * 12, 11, 11, ['#e1e8ed', '#aab8c2', '#f5f8fa', '#ff9fd0', '#8899a6', '#9ff0ff'][(i * 7 + Math.floor(i / 8) * 3) % 6]))}</g>` },
   rainbow: { sky: 0, tint: null,
     celestial: () => ['#dd2e44', '#f4900c', '#ffcc4d', '#77b255', '#55acee', '#9266cc'].map((c, i) => `<circle cx="400" cy="460" r="${385 - i * 15}" fill="none" stroke="${c}" stroke-width="15.5" opacity=".8"/>`).join('') },
+  fireworks: { sky: 0.86, to: ['#0a0f2c', '#33275c'], dark: true, tint: [0.52, 0.46, 0.74],
+    celestial: (r) => stars(r),
+    aloft: () => burst(645, 130, 115, '#ff6b81', 0) + burst(150, 120, 95, '#ffd34f', -1.6) + burst(410, 85, 75, '#6fe3ff', -3.1) + burst(745, 300, 60, '#b78bff', -2.3) + burst(270, 250, 55, '#7dffb0', -4) },
+  campfire: { sky: 0.85, to: ['#0f1230', '#3b2a48'], dark: true, tint: [0.36, 0.34, 0.54], celestial: (r) => stars(r),
+    lamps: [[170, 480, 520, [1.18, 0.84, 0.56]]],
+    front: () => circle(170, 485, 170, 'url(#warm)') + '<g stroke="#5b3a26" stroke-width="17" stroke-linecap="round"><path d="M122 548L218 522M122 522L218 548"/></g><g class="flicker">' + path('M170 425C182 455 214 470 210 505C207 530 190 538 170 538S132 530 130 505C128 482 146 476 150 452C158 462 166 450 170 425Z', '#ff7a2e') + path('M172 462C178 482 196 490 193 512C191 530 182 536 170 536S149 530 148 512C148 498 160 494 162 480C167 486 172 476 172 462Z', '#ffc94d') + '</g>' },
+  galaxy: { sky: 0.9, to: ['#060920', '#2b2a5e'], dark: true, tint: [0.42, 0.46, 0.78],
+    celestial: (r) => '<g filter="url(#blur)" transform="rotate(-24 400 210)"><ellipse cx="400" cy="210" rx="560" ry="75" fill="#7a6bd0" opacity=".45"/><ellipse cx="400" cy="205" rx="480" ry="34" fill="#e8b8d8" opacity=".5"/><ellipse cx="430" cy="215" rx="260" ry="14" fill="#fff3dc" opacity=".6"/></g>' + stars(r) + stars(r) + `<g transform="rotate(-24 400 210)">${times(110, () => { const x = r(-80, 880); return circle(x, r(150, 270), r(0.6, 2), '#ffffff', `opacity="${r(0.4, 1)}"`); })}</g>` },
+  spotlight: { sky: 0.93, to: ['#08080f', '#1a1a26'], dark: true, tint: [0.24, 0.24, 0.33],
+    aside: [170, 0], lamps: [[400, 420, 300, [1.12, 1.08, 1]]],
+    front: () => path('M385 0H415L590 540Q400 610 210 540Z', '#fff6dc', 'opacity=".13"') },
 };
+const burst = (x, y, size, colour, delay) => `<g class="burst" style="animation-delay:${delay}s" stroke="${colour}" stroke-width="4" stroke-linecap="round">${times(16, (i) => {
+  const a = (i / 16) * 2 * Math.PI, at = (k) => `${(x + Math.cos(a) * size * k).toFixed(1)} ${(y + Math.sin(a) * size * k).toFixed(1)}`;
+  return `<path d="M${at(0.3)}L${at(i % 2 ? 0.75 : 0.95)}"/>`;
+})}${circle(x, y, size * 0.12, '#ffffff', 'stroke="none"')}</g>`;
 const stars = (r) => times(60, () => circle(r(0, 800), r(0, 380), r(0.8, 2.4), '#ffffff', `opacity="${r(0.4, 1)}"`));
 const tintFilter = (id, [r, g, b]) => `<filter id="${id}" x="0" y="0" width="${W}" height="${H}" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB"><feColorMatrix values="${r} 0 0 0 0 0 ${g} 0 0 0 0 0 ${b} 0 0 0 0 0 1 0"/></filter>`;
 
@@ -206,11 +259,16 @@ const STYLE = `<style>
 .wave{animation:wave 5s linear infinite}.wave2{animation:wave 8s linear infinite reverse}
 .sway{transform-origin:590px 0;animation:sway 4s ease-in-out infinite alternate}
 .beams{transform-origin:400px 95px;animation:sway 5s ease-in-out infinite alternate}
+.rise{animation:rise 12s linear infinite}.pulse{animation:pulse 5s ease-in-out infinite alternate}.burst{transform-box:fill-box;transform-origin:center;animation:burst 5s ease-out infinite}
+.flicker{transform-origin:170px 540px;animation:flicker 1.4s ease-in-out infinite alternate}
 .bolt{animation:bolt 7s ease-in-out infinite}
 @keyframes rain{to{transform:translate(-150px,600px)}}@keyframes snow{to{transform:translateY(600px)}}
 @keyframes drift{from{transform:translateX(-60px)}to{transform:translateX(60px)}}
 @keyframes bob{from{transform:translateY(-6px) rotate(-1deg)}to{transform:translateY(10px) rotate(1deg)}}
 @keyframes wave{to{transform:translateX(100px)}}@keyframes sway{from{transform:rotate(-3deg)}to{transform:rotate(3deg)}}
+@keyframes rise{to{transform:translateY(-600px)}}@keyframes pulse{from{opacity:.6}to{opacity:1}}
+@keyframes burst{0%{transform:scale(.1);opacity:0}8%{opacity:1}35%{transform:scale(1);opacity:1}75%,100%{transform:translateY(14px) scale(1.12);opacity:0}}
+@keyframes flicker{from{transform:scale(1,.94)}to{transform:scale(.95,1.06)}}
 @keyframes bolt{0%,60%,100%{opacity:.25}75%{opacity:1}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
 </style>`;
@@ -225,6 +283,8 @@ export function render(scene, { words = true } = {}) {
   const sky = env.sky.map((c, i) => (light.sky ? mix(c, light.to[i], light.sky) : c));
   const speaking = Boolean(scene.speech);
   const [dx, dy] = (speaking && light.aside) || [0, 0];
+  // Fireworks go off in front of clouds and buildings, unless they are seen through a window.
+  const aloft = light.aloft?.() ?? '';
   const lamps = (light.lamps ?? []).map(([x, y, ...rest]) => [x + dx, y + dy, ...rest]);
 
   // Paint a layer in ambient light, then again inside each lamp's pool of light.
@@ -244,8 +304,10 @@ export function render(scene, { words = true } = {}) {
     '<!-- Subject art: Twemoji (c) Twitter, Inc and other contributors, CC-BY 4.0, modified. -->' +
     `${STYLE}<defs>${defs}</defs>${rect(0, 0, W, H, 'url(#sky)')}` +
     (light.celestial?.(r) ?? '') +
+    (env.indoors ? aloft : '') +
     lit('back', env.back(r)) +
     (env.glow?.(r, light.dark) ?? '') +
+    (env.indoors ? '' : aloft) +
     lit('fore', env.ground(r) + subject(scene.subject, envName, speaking) + (env.after?.(r) ?? '')) +
     (env.front ? `<g opacity="${light.dark ? 0.55 : 1}">${env.front(r)}</g>` : '') +
     (light.front ? `<g transform="translate(${dx} ${dy})">${light.front(r)}</g>` : '') +

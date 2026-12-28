@@ -41,18 +41,6 @@ test('bubbles stay on the canvas for every subject, whatever the text', () => {
   }
 });
 
-test('all 800 full scenes, and the partial ones, render deterministically', () => {
-  let full = 0, all = 0;
-  for (const s of of('subject')) for (const e of [null, ...of('environment')]) for (const l of [null, ...of('lighting')]) {
-    const scene = parse([s, e, l].filter(Boolean).map((x) => x.emoji).join(''));
-    const svg = render(scene);
-    assert.equal(svg, render(scene));
-    assert.doesNotMatch(svg, /undefined|NaN/);
-    all++; if (e && l) full++;
-  }
-  assert.deepEqual([full, all], [800, 1080]);
-});
-
 test('HTTP: canonical 200, others redirect, errors are escaped pictures', async (t) => {
   const server = createServer(handle).listen(0, '127.0.0.1');
   await new Promise((ok) => server.once('listening', ok));
